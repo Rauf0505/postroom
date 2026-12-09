@@ -13,8 +13,6 @@
     "@postroom/database": "workspace:*",
     "@postroom/integrations": "workspace:*",
     "@postroom/shared": "workspace:*",
-    "@aws-sdk/client-s3": "3.717.0",
-    "@aws-sdk/s3-request-presigner": "3.717.0",
     "bullmq": "^5.34.5",
     "ioredis": "^5.4.2",
     "pino": "^9.6.0",

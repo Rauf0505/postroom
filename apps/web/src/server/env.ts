@@ -36,12 +36,11 @@ const envSchema = z.object({
   TOKEN_ENCRYPTION_KEY_VERSION: z.coerce.number().int().positive().default(1),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
 
-  S3_ENDPOINT: z.string().optional(),
-  S3_REGION: z.string().default('us-east-1'),
-  S3_BUCKET: z.string().default('postroom'),
-  S3_ACCESS_KEY_ID: z.string().optional(),
-  S3_SECRET_ACCESS_KEY: z.string().optional(),
-  S3_FORCE_PATH_STYLE: z.string().default('true'),
+  IMAGEKIT_PUBLIC_KEY: z.string().optional(),
+  IMAGEKIT_PRIVATE_KEY: z.string().optional(),
+  IMAGEKIT_URL_ENDPOINT: z.string().optional(),
+  IMAGEKIT_UPLOAD_URL: z.string().optional(),
+  IMAGEKIT_API_URL: z.string().optional(),
 
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().optional(),

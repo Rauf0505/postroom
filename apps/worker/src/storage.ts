@@ -1,35 +1,24 @@
-import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { ImageKitClient } from '@postroom/integrations';
 import { env } from './env';
 
-let client: S3Client | null = null;
+let imageKit: ImageKitClient | null = null;
 
-function s3(): S3Client | null {
-  const e = env();
-  if (!e.S3_ENDPOINT || !e.S3_ACCESS_KEY_ID || !e.S3_SECRET_ACCESS_KEY) return null;
-  if (!client) {
-    client = new S3Client({
-      region: e.S3_REGION,
-      endpoint: e.S3_ENDPOINT,
-      forcePathStyle: e.S3_FORCE_PATH_STYLE === 'true',
-      credentials: { accessKeyId: e.S3_ACCESS_KEY_ID, secretAccessKey: e.S3_SECRET_ACCESS_KEY },
-    });
-  }
-  return client;
+function client(): ImageKitClient {
+  if (!imageKit) imageKit = ImageKitClient.fromEnv(process.env);
+  return imageKit;
 }
 
 export function isStorageConfigured(): boolean {
-  return s3() !== null;
+  return client().isConfigured();
 }
 
 /**
- * Short-lived signed URL the provider can pull media from. Lifetime is long
- * enough for provider ingestion (1 hour) and scoped to one object key.
- * Providers that require verified domains (e.g. TikTok PULL_FROM_URL) may
- * reject this until a verified media domain is configured.
+ * Short-lived signed ImageKit URL the provider can pull media from. `storageKey`
+ * is the verified ImageKit `fileId`. Lifetime is 1 hour for provider ingestion.
+ * Providers requiring verified domains can validate ImageKit's URL endpoint.
  */
 export async function mediaUrl(storageKey: string): Promise<string> {
-  const c = s3();
-  if (!c) throw new Error('Object storage is not configured in the worker.');
-  return getSignedUrl(c, new GetObjectCommand({ Bucket: env().S3_BUCKET, Key: storageKey }), { expiresIn: 3600 });
+  void env();
+  if (!client().isConfigured()) throw new Error('ImageKit storage is not configured in the worker.');
+  return client().mediaUrl(storageKey, 3600);
 }

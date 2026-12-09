@@ -2,6 +2,7 @@ export * from './types';
 export * from './http';
 export * from './registry';
 export * from './token-cipher';
+export * from './imagekit';
 export { FacebookAdapter } from './facebook';
 export { InstagramAdapter } from './instagram';
 export { TikTokAdapter } from './tiktok';

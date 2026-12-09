@@ -12,7 +12,7 @@ verification), BLOCKED (needs credentials/approval/infrastructure outside the re
 - [x] DONE – Separate BullMQ worker (scheduled publishing cannot live in Next).
 - [x] DONE – Environment validation with zod (`apps/web/src/server/env.ts`,
       `apps/worker/src/env.ts`); secrets read lazily so builds need none.
-- [x] DONE – Docker Compose infra: PostgreSQL, Redis (AOF), MinIO, MailHog (+ app profile).
+- [x] DONE – Docker Compose infra: PostgreSQL, Redis (AOF), MailHog (+ app profile).
 - [x] DONE – Prisma schema for all specified tables + migration `init`.
 - [x] DONE – Auth: register/login/logout/me, Argon2id, server sessions, CSRF,
       rate limits, email verification and password reset tokens.
@@ -24,8 +24,8 @@ verification), BLOCKED (needs credentials/approval/infrastructure outside the re
 - [x] DONE – Client CRUD/archive, team invitations (one-time, expiring) and acceptance.
 - [x] DONE – Dashboard, calendar, analytics, clients, client details, team pages.
 - [x] DONE – Composer: platform capability validation, per-target selection, story opt-in.
-- [x] DONE – Media upload tickets (presigned PUT), completion verification, magic-byte sniffing.
-- [x] PARTIAL – Media flow implemented; needs S3 configured and a live upload test.
+- [x] DONE – Media upload tickets (ImageKit signed multipart uploads), completion verification, magic-byte sniffing.
+- [x] PARTIAL – Media flow implemented; needs ImageKit configured and a live upload test.
 - [x] DONE – Post drawer with per-target errors, retry, cancel, publish now, draft delete.
 - [x] DONE – Notifications and audit log endpoints.
 

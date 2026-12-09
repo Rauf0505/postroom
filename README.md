@@ -16,7 +16,7 @@ preserved when the prototype was ported to React.
 | UI | React 18, TanStack Query |
 | Database | PostgreSQL + Prisma |
 | Queue | Redis + BullMQ, transactional outbox (separate worker) |
-| Media | S3-compatible private storage (MinIO locally, R2/S3 in production) |
+| Media | Private ImageKit.io storage + CDN; provider receives short-lived signed URLs |
 | Auth | Server-side sessions, Argon2id, HttpOnly cookies, CSRF double submit |
 | Tokens | AES-256-GCM with versioned keys |
 
@@ -52,7 +52,7 @@ Prerequisites: Node 20+, pnpm 10, Docker.
 
 ```bash
 pnpm install
-docker compose up -d postgres redis minio mailhog
+docker compose up -d postgres redis mailhog
 cp .env.example .env
 # generate real local secrets:
 #   openssl rand -base64 32   -> TOKEN_ENCRYPTION_KEY
@@ -132,9 +132,9 @@ faked. Setup steps: `docs/api-setup.md`.
 
 - Live provider tests are blocked (no credentials/approved apps here). Exact
   scopes and API versions must be re-verified when credentials are added.
-- Media uploads need S3/MinIO configured; FFprobe metadata is not executed
-  server-side yet (client-supplied dimensions are stored as hints after magic-byte
-  and size verification).
+- Media uploads need ImageKit configured; FFprobe metadata is not executed
+  server-side yet (client-supplied dimensions are stored as hints after verified
+  type/size checks).
 - Analytics depends on provider metrics; period-unique reach is shown only when
   supplied. Daily unique reach is never summed into a period total.
 - Per-provider rate limiting uses worker concurrency + `Retry-After`; a dedicated

@@ -24,11 +24,11 @@
                          │ Facebook · Instagram ·     │
                          │ TikTok · YouTube · LinkedIn│
                          └────────────────────────────┘
-                         S3-compatible storage for media
+                         ImageKit.io private media + CDN
 ```
 
-Two application processes (`web`, `worker`) plus PostgreSQL, Redis and object
-storage. No microservice sprawl. The Next.js server handles UI and HTTP; the
+Two application processes (`web`, `worker`) plus PostgreSQL, Redis and ImageKit.io
+media. No microservice sprawl. The Next.js server handles UI and HTTP; the
 worker runs independently of any browser, so scheduled posts publish when nobody
 has Postroom open.
 
@@ -136,15 +136,27 @@ overlaps resolve to the earlier instant.
 
 ## Media
 
-- Private object storage keys are tenant-scoped:
-  `ws/{workspaceId}/clients/{clientId}/{date}/{uuid}-{safeName}`.
-- Uploads use short-lived presigned PUT URLs with signed content type and length.
-- Completion verifies object existence, exact size, declared MIME and magic-byte
-  content sniffing; binaries never enter PostgreSQL.
-- Downloads use short-lived presigned GET URLs after an authorization check.
-- Provider pulls use 1-hour signed URLs generated only by the worker. Providers
-  that require a verified media domain (e.g. TikTok `PULL_FROM_URL`) may reject
-  these until a domain is registered.
+- Private ImageKit.io files. Browser uploads never receive the ImageKit private key.
+- Tenant-scoped ImageKit folders:
+  `ws/{workspaceId}/clients/{clientId}/{date}`. Postgres stores the verified
+  ImageKit `fileId`, not binary data or a remotely supplied URL.
+- The API validates session, workspace, client assignment, original filename,
+  declared MIME type, kind and size before issuing an upload ticket. The server
+  receives ImageKit's `token`, short-lived `expire` timestamp and HMAC-SHA1
+  `signature`, computed as `HMAC_SHA1(privateKey, token + expire)`.
+- Browser upload is multipart POST to ImageKit with `publicKey`, `fileName`,
+  `folder`, `token`, `expire`, `signature`, `useUniqueFileName`,
+  `isPrivateFile`, `isPublished`, `overwriteFile`, and tenant-prefix checks.
+- Completion calls ImageKit **Get file details** and verifies provider `fileId`,
+  exact `size`, declared `mime`, image/video kind, tenant `filePath`, actual
+  provider metadata, and magic-byte content sniffing. Safe processing and FFprobe
+  metadata remain separate. Failed verification deletes the provider file.
+- Downloads and provider pulls use short-lived signed ImageKit URLs (`ik-s`,
+  `ik-t`; HMAC-SHA1 over `path + query + expiry`, excluding `ik-s`) after
+  Postroom authorization. Downloads last 5 minutes; provider ingestion lasts
+  1 hour.
+- Providers that require verified domains (e.g. TikTok `PULL_FROM_URL`) need the
+  ImageKit URL endpoint domain verified with the provider.
 
 ## Analytics
 

@@ -59,7 +59,7 @@ for the legacy Pages Router.
 
 ```bash
 pnpm install
-docker compose up -d postgres redis minio mailhog
+docker compose up -d postgres redis mailhog
 cp .env.example .env
 pnpm db:migrate
 pnpm db:seed

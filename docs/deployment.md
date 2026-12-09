@@ -10,7 +10,7 @@ Run two long-lived processes plus managed stateful services:
 | `worker` | Always on, separate process; no public port |
 | PostgreSQL | Managed or self-hosted; backups and point-in-time recovery |
 | Redis | Durable (AOF/appendonly) because BullMQ uses it for job delivery |
-| Object storage | S3 or Cloudflare R2; private bucket, lifecycle rules |
+| Object storage | ImageKit.io private storage + CDN; retention and cache purging |
 
 Never expose PostgreSQL or Redis publicly. The Next server and worker only need
 outbound access to providers and storage.
@@ -26,7 +26,7 @@ Required to start:
 
 Optional at boot, required for the related feature:
 
-- `S3_*` for media
+- `IMAGEKIT_*` for media
 - `SMTP_*` for invitation/reset email (production refuses to silently skip mail)
 - provider credentials for OAuth (otherwise "Not configured")
 
@@ -119,16 +119,14 @@ API_BASE_URL=https://postroom.vercel.app
 COOKIE_SECURE=true
 TRUST_PROXY=true
 DATABASE_URL=...
+DIRECT_URL=...
 REDIS_URL=...
 SESSION_SECRET=...
 TOKEN_ENCRYPTION_KEY=...
 TOKEN_ENCRYPTION_KEY_VERSION=1
-S3_ENDPOINT=...
-S3_REGION=auto
-S3_BUCKET=...
-S3_ACCESS_KEY_ID=...
-S3_SECRET_ACCESS_KEY=...
-S3_FORCE_PATH_STYLE=false
+IMAGEKIT_URL_ENDPOINT=https://ik.imagekit.io/your_imagekit_id
+IMAGEKIT_PUBLIC_KEY=...
+IMAGEKIT_PRIVATE_KEY=...
 SMTP_HOST=...
 SMTP_PORT=...
 SMTP_USER=...
@@ -170,7 +168,7 @@ Vercel’s build. Back up first.
 
 Deploy `apps/worker` separately on Railway, Render, Fly.io, a VPS, or another
 Node host that stays running. Give it the **same** `DATABASE_URL`, `REDIS_URL`,
-`TOKEN_ENCRYPTION_KEY`, `TOKEN_ENCRYPTION_KEY_VERSION`, provider keys and `S3_*`
+`TOKEN_ENCRYPTION_KEY`, `TOKEN_ENCRYPTION_KEY_VERSION`, provider keys and `IMAGEKIT_*`
 values. It does not need a public port. Production storage URLs must work for
 provider ingestion, including any verified media domain required by TikTok.
 

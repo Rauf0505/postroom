@@ -213,6 +213,7 @@ export const mediaUploadUrlSchema = z.object({
 
 export const mediaCompleteSchema = z.object({
   mediaAssetId: z.string().uuid(),
+  providerFileId: z.string().min(1).max(300).optional(),
   checksum: z.string().max(128).optional(),
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),

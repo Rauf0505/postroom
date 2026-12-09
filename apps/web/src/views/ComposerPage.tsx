@@ -139,13 +139,23 @@ export function ComposerPage() {
         if (type === 'VIDEO' && !file.type.startsWith('video/')) throw new Error('Video posts need a video file.');
         if (type !== 'VIDEO' && !isImage) throw new Error('This post type accepts images only.');
         const meta = await probe(file);
-        const ticket = await api<{ mediaAssetId: string; uploadUrl: string; headers: Record<string, string> }>('/media/upload-url', {
-          method: 'POST',
-          body: { clientId, filename: file.name, mimeType: file.type || 'application/octet-stream', sizeBytes: file.size },
-        });
-        const put = await fetch(ticket.uploadUrl, { method: 'PUT', headers: ticket.headers, body: file });
+        const ticket = await api<{ mediaAssetId: string; uploadUrl: string; headers: Record<string, string>; fields?: Record<string, string>; method?: string }>(
+          '/media/upload-url',
+          {
+            method: 'POST',
+            body: { clientId, filename: file.name, mimeType: file.type || 'application/octet-stream', sizeBytes: file.size },
+          },
+        );
+        const form = new FormData();
+        form.append('file', file, file.name);
+        for (const [key, value] of Object.entries(ticket.fields ?? {})) form.append(key, value);
+        const put = await fetch(ticket.uploadUrl, { method: ticket.method ?? 'POST', body: form });
         if (!put.ok) throw new Error(`Upload failed (HTTP ${put.status}).`);
-        await api('/media/complete', { method: 'POST', body: { mediaAssetId: ticket.mediaAssetId, ...meta } });
+        const providerResponse = (await put.json().catch(() => ({}))) as { fileId?: string; size?: number; mime?: string };
+        await api('/media/complete', {
+          method: 'POST',
+          body: { mediaAssetId: ticket.mediaAssetId, providerFileId: providerResponse.fileId, ...meta },
+        });
         setFiles((prev) => [
           ...prev,
           {
