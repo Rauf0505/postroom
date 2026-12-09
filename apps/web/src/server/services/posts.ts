@@ -157,6 +157,9 @@ export class PostsService {
       if (account.provider === 'TIKTOK' && opts.strict && !input.providerSettings.tiktokPrivacy) {
         throw new BadRequestError('TikTok requires choosing a privacy level before publishing.');
       }
+      if (account.provider === 'TIKTOK' && opts.strict && input.providerSettings.tiktokConsent !== true) {
+        throw new BadRequestError('Explicit consent is required before sending content to TikTok.');
+      }
     }
 
     const media = await prisma.mediaAsset.findMany({ where: { id: { in: input.media.map((m) => m.mediaAssetId) }, deletedAt: null } });

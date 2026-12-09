@@ -15,6 +15,18 @@ interface UploadedFile {
   mimeType: string;
   kind: 'IMAGE' | 'VIDEO';
   localUrl: string;
+  durationSeconds?: number;
+}
+
+interface TikTokCreatorInfo {
+  creatorAvatarUrl?: string;
+  creatorUsername?: string;
+  creatorNickname?: string;
+  privacyLevelOptions: string[];
+  commentDisabled: boolean;
+  duetDisabled: boolean;
+  stitchDisabled: boolean;
+  maxVideoPostDurationSec?: number;
 }
 
 async function probe(file: File): Promise<{ width?: number; height?: number; durationSeconds?: number }> {
@@ -69,8 +81,13 @@ export function ComposerPage() {
   const [dt, setDt] = useState('');
   const [ytTitle, setYtTitle] = useState('');
   const [ytPrivacy, setYtPrivacy] = useState<'private' | 'unlisted' | 'public'>('private');
-  const [tiktokPrivacy, setTiktokPrivacy] = useState('SELF_ONLY');
+  const [tiktokPrivacy, setTiktokPrivacy] = useState(''); // TikTok requires an explicit choice; no default.
+  const [tiktokConsent, setTiktokConsent] = useState(false);
   const [tiktokBrand, setTiktokBrand] = useState(false);
+  const [tiktokYourBrand, setTiktokYourBrand] = useState(false);
+  const [tiktokDisableComment, setTiktokDisableComment] = useState(false);
+  const [tiktokDisableDuet, setTiktokDisableDuet] = useState(false);
+  const [tiktokDisableStitch, setTiktokDisableStitch] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -164,6 +181,7 @@ export function ComposerPage() {
             mimeType: file.type,
             kind: isImage ? 'IMAGE' : 'VIDEO',
             localUrl: URL.createObjectURL(file),
+            durationSeconds: meta.durationSeconds,
           },
         ]);
       }
@@ -182,6 +200,19 @@ export function ComposerPage() {
   const storyProviders = Array.from(new Set(selectedAccounts.map((a) => a.provider as Provider).filter((p) => capsFor(p)?.supportsStory)));
   const hasYt = selectedAccounts.some((a) => a.provider === 'YOUTUBE');
   const hasTt = selectedAccounts.some((a) => a.provider === 'TIKTOK');
+  const ttAccount = selectedAccounts.find((a) => a.provider === 'TIKTOK');
+  const ttAccountId = ttAccount?.id ?? '';
+  const creatorInfo = useQuery({
+    queryKey: ['tiktok-creator-info', ttAccountId],
+    queryFn: () => api<TikTokCreatorInfo>(`/accounts/${ttAccountId}/tiktok/creator-info`),
+    enabled: hasTt && Boolean(ttAccountId) && ttAccount?.status === 'CONNECTED',
+    retry: false,
+  });
+  const privacyOptions = (creatorInfo.data?.privacyLevelOptions ?? []).filter((option) => !(tiktokBrand && option === 'SELF_ONLY'));
+  const commentDisabled = creatorInfo.data?.commentDisabled ?? false;
+  const duetDisabled = creatorInfo.data?.duetDisabled ?? false;
+  const stitchDisabled = creatorInfo.data?.stitchDisabled ?? false;
+  const maxVideoPostDurationSec = creatorInfo.data?.maxVideoPostDurationSec;
   const captionTooLong = selectedAccounts.some((a) => {
     const max = capsFor(a.provider as Provider)?.maxCaptionLength;
     return max ? caption.length > max : false;
@@ -196,6 +227,14 @@ export function ComposerPage() {
       if (files.length < need) return toast(type === 'CAROUSEL' ? 'Add at least 2 images for a carousel.' : `Add a ${type === 'VIDEO' ? 'video' : 'photo'} first.`, 'bad');
       if (hasYt && !ytTitle.trim()) return toast('YouTube needs a title.', 'bad');
       if (captionTooLong) return toast('Caption is too long for one of the selected platforms.', 'bad');
+      if (hasTt && !tiktokPrivacy) return toast('TikTok needs you to choose a privacy level.', 'bad');
+      if (hasTt && privacyOptions.length && !privacyOptions.includes(tiktokPrivacy)) return toast('Choose a privacy level TikTok returned for this creator.', 'bad');
+      if (hasTt && !tiktokConsent) return toast('Confirm that you can share this content to TikTok.', 'bad');
+      if (hasTt && tiktokBrand && tiktokPrivacy === 'SELF_ONLY') return toast('TikTok branded content cannot use private “Only me” visibility.', 'bad');
+      if (hasTt && type === 'VIDEO' && maxVideoPostDurationSec) {
+        const tooLong = files.find((f) => f.kind === 'VIDEO' && (f.durationSeconds ?? 0) > maxVideoPostDurationSec);
+        if (tooLong) return toast(`This creator can post videos up to ${maxVideoPostDurationSec} seconds.`, 'bad');
+      }
     }
     let scheduledAt: string | null = null;
     try {
@@ -231,7 +270,12 @@ export function ComposerPage() {
             youtubeTitle: hasYt ? ytTitle : undefined,
             youtubePrivacy: hasYt ? ytPrivacy : undefined,
             tiktokPrivacy: hasTt ? tiktokPrivacy : undefined,
+            tiktokConsent: hasTt ? tiktokConsent : undefined,
             tiktokBrandContent: hasTt ? tiktokBrand : undefined,
+            tiktokYourBrand: hasTt ? tiktokYourBrand : undefined,
+            tiktokDisableComment: hasTt ? tiktokDisableComment || commentDisabled : undefined,
+            tiktokDisableDuet: hasTt ? tiktokDisableDuet || duetDisabled : undefined,
+            tiktokDisableStitch: hasTt ? tiktokDisableStitch || stitchDisabled : undefined,
           },
           publishNow: mode === 'publish',
           saveAsDraft: mode === 'draft',
@@ -343,17 +387,72 @@ export function ComposerPage() {
 
             {hasTt ? (
               <div className="fld">
-                <label className="lbl" htmlFor="ttpriv">TikTok privacy (required by TikTok)</label>
-                <select id="ttpriv" value={tiktokPrivacy} onChange={(e) => setTiktokPrivacy(e.target.value)}>
-                  <option value="SELF_ONLY">Only me</option>
-                  <option value="MUTUAL_FOLLOW_FRIENDS">Friends</option>
-                  <option value="PUBLIC_TO_EVERYONE">Everyone</option>
+                <label className="lbl" htmlFor="ttpriv">TikTok privacy (required; no default)</label>
+                {creatorInfo.data ? (
+                  <p className="note">
+                    Connecting as {creatorInfo.data.creatorNickname ?? 'this creator'}
+                    {creatorInfo.data.creatorUsername ? ` (@${creatorInfo.data.creatorUsername})` : ''}. Choose a visibility TikTok returns for this account.
+                  </p>
+                ) : creatorInfo.isLoading ? (
+                  <p className="note">Loading creator privacy options from TikTok…</p>
+                ) : creatorInfo.isError ? (
+                  <p className="form-error">Could not load TikTok creator settings. Reconnect TikTok or try again.</p>
+                ) : null}
+                <select
+                  id="ttpriv"
+                  value={tiktokPrivacy}
+                  disabled={creatorInfo.isLoading || Boolean(creatorInfo.isError) || !privacyOptions.length}
+                  onChange={(e) => setTiktokPrivacy(e.target.value)}
+                >
+                  <option value="" disabled>Choose privacy…</option>
+                  {privacyOptions.map((option) => {
+                    const label =
+                      option === 'PUBLIC_TO_EVERYONE' ? 'Everyone' :
+                      option === 'MUTUAL_FOLLOW_FRIENDS' ? 'Friends' :
+                      option === 'FOLLOWER_OF_CREATOR' ? 'Followers' :
+                      option === 'SELF_ONLY' ? 'Only me' : option;
+                    return <option key={option} value={option}>{label}</option>;
+                  })}
                 </select>
+
                 <label className="checkline">
-                  <input type="checkbox" checked={tiktokBrand} onChange={(e) => setTiktokBrand(e.target.checked)} />
-                  Your brand is being promoted (brand content disclosure)
+                  <input type="checkbox" checked={tiktokDisableComment || commentDisabled} disabled={commentDisabled} onChange={(e) => setTiktokDisableComment(e.target.checked)} />
+                  Disable comments {commentDisabled ? '(restricted by creator)' : ''}
                 </label>
-                <span className="note">TikTok may require an approved audit before public direct posting. If unapproved, the post can only go to your inbox/draft.</span>
+                {type === 'VIDEO' ? (
+                  <>
+                    <label className="checkline">
+                      <input type="checkbox" checked={tiktokDisableDuet || duetDisabled} disabled={duetDisabled} onChange={(e) => setTiktokDisableDuet(e.target.checked)} />
+                      Disable Duet {duetDisabled ? '(restricted by creator)' : ''}
+                    </label>
+                    <label className="checkline">
+                      <input type="checkbox" checked={tiktokDisableStitch || stitchDisabled} disabled={stitchDisabled} onChange={(e) => setTiktokDisableStitch(e.target.checked)} />
+                      Disable Stitch {stitchDisabled ? '(restricted by creator)' : ''}
+                    </label>
+                  </>
+                ) : null}
+                {maxVideoPostDurationSec ? <span className="note">Creator maximum video duration: {maxVideoPostDurationSec} seconds.</span> : null}
+
+                <label className="checkline">
+                  <input type="checkbox" checked={tiktokYourBrand} onChange={(e) => setTiktokYourBrand(e.target.checked)} />
+                  Content promotes your brand (not a paid partnership with another brand)
+                </label>
+                <label className="checkline">
+                  <input
+                    type="checkbox"
+                    checked={tiktokBrand}
+                    onChange={(e) => {
+                      setTiktokBrand(e.target.checked);
+                      if (e.target.checked && tiktokPrivacy === 'SELF_ONLY') setTiktokPrivacy('');
+                    }}
+                  />
+                  Content promotes another brand or business (branded content)
+                </label>
+                <label className="checkline">
+                  <input type="checkbox" checked={tiktokConsent} onChange={(e) => setTiktokConsent(e.target.checked)} />
+                  I have permission to share this content to TikTok and explicitly consent to publishing it with these settings.
+                </label>
+                <span className="note">Unaudited apps are restricted to private viewing. Public posting requires TikTok’s audit and the visibility options TikTok returns.</span>
               </div>
             ) : null}
 

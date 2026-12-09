@@ -56,9 +56,18 @@ Base rules:
 - Create an app with **Login Kit** and **Content Posting API**.
 - Env: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`,
   `TIKTOK_REDIRECT_URI=http://localhost:3100/api/v1/oauth/tiktok/callback`.
-- Scopes requested: `user.info.basic`, `video.publish`, `video.upload`. PKCE is used.
-- The composer collects TikTok's required privacy level, comment/duet/stitch
-  toggles and brand-content disclosure before publishing.
+- Scopes requested: `user.info.basic`, `user.info.stats`, `video.publish`. PKCE
+  is used. `video.upload` is not requested because current Postroom uses direct
+  posting, not an upload-to-inbox fallback.
+- Before rendering publishing options, Postroom queries TikTok **Creator Info**
+  and uses the latest `privacy_level_options` (`PUBLIC_TO_EVERYONE`,
+  `MUTUAL_FOLLOW_FRIENDS`, `FOLLOWER_OF_CREATOR`, `SELF_ONLY` as returned),
+  interaction restrictions and `max_video_post_duration_sec`. No privacy level is
+  preselected; explicit per-post consent is required.
+- The composer exposes comment/Duet/Stitch disabling, brand-content disclosure
+  (`tiktokYourBrand`, `tiktokBrandContent`), provider-required consent and
+  creator-specific checks. Branded content cannot use `SELF_ONLY`.
+- The publishing worker queries Creator Info again before sending content.
 - Publishing uses `PULL_FROM_URL` direct post. **Direct public posting requires
   an approved audit**; unapproved apps can only use permitted flows (e.g.
   upload-to-inbox), which the UI reports as "Action needed", not published.
