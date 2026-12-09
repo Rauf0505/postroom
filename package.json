@@ -1,0 +1,38 @@
+{
+  "name": "postroom",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Multi-client social media management platform for agencies",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "pnpm --filter @postroom/shared build && pnpm --filter @postroom/database build && pnpm --filter @postroom/integrations build && pnpm --filter @postroom/worker build && pnpm --filter @postroom/web build",
+    "dev": "pnpm --parallel --filter @postroom/web --filter @postroom/worker dev",
+    "dev:web": "pnpm --filter @postroom/web dev",
+    "dev:worker": "pnpm --filter @postroom/worker dev",
+    "db:generate": "pnpm --filter @postroom/database generate",
+    "db:migrate": "pnpm --filter @postroom/database migrate:dev",
+    "db:deploy": "pnpm --filter @postroom/database migrate:deploy",
+    "db:seed": "pnpm --filter @postroom/database seed",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @postroom/web test:e2e"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "@scarf/scarf",
+      "argon2",
+      "esbuild",
+      "msgpackr-extract",
+      "prisma"
+    ]
+  }
+}

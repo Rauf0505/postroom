@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+.next/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+apps/web/playwright-report/
+apps/web/test-results/
+apps/web/test-results/playwright-report/
+apps/web/.next/
+*.tsbuildinfo
+packages/database/prisma/*.db
+uploads/

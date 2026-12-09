@@ -1,0 +1,2157 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset=utf8>
+  <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <style>
+    :root {
+      color-scheme: light;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px)
+    }
+
+    html {
+      scroll-padding-top: env(safe-area-inset-top, 0px)
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font: 14px -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #fff;
+      color: #000
+    }
+
+    img {
+      max-width: 100%
+    }
+
+    [hidden]:not([hidden=until-found i]) {
+      display: none !important
+    }
+  </style>
+</head>
+
+<body>
+  <title>Postroom</title>
+  <meta name="claude:viewport-fit-sides" content="cover">
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <style>
+    /* Layout: persistent left rail on desktop, tab bar on phones; one working area that swaps views (dashboard, calendar, composer, clients, team). */
+    :root {
+      --bg: #F4F5F8;
+      --surface: #FFFFFF;
+      --surface-2: #ECEEF3;
+      --line: #DCE0E8;
+      --fg: #141926;
+      --muted: #586179;
+      --accent: #3A4BC8;
+      --accent-fg: #FFFFFF;
+      --accent-tint: #E4E8FB;
+      --good: #1B7F55;
+      --good-tint: #DAF1E6;
+      --warn: #9A6516;
+      --warn-tint: #FAEDD0;
+      --bad: #C0372F;
+      --bad-tint: #FADFDC;
+      --p-fb: #2D6BE0;
+      --p-ig: #BB2B76;
+      --p-tt: #0C8A8A;
+      --p-yt: #CF3A2D;
+      --p-li: #1F6FB0;
+      --font-d: 'Space Grotesk', Inter, system-ui, sans-serif;
+      --font-b: Inter, system-ui, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0E121B;
+        --surface: #161B27;
+        --surface-2: #1E2433;
+        --line: #2A3144;
+        --fg: #E8EBF3;
+        --muted: #9AA3B8;
+        --accent: #8D9AFF;
+        --accent-fg: #0E121B;
+        --accent-tint: #222A55;
+        --good: #4CC38A;
+        --good-tint: #143228;
+        --warn: #E3B04B;
+        --warn-tint: #3A2F14;
+        --bad: #F27D75;
+        --bad-tint: #3E1D1F;
+        --p-fb: #6EA1FF;
+        --p-ig: #F07AB6;
+        --p-tt: #3FD0D0;
+        --p-yt: #FF7A6B;
+        --p-li: #6CB4F0;
+        color-scheme: dark;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0E121B;
+      --surface: #161B27;
+      --surface-2: #1E2433;
+      --line: #2A3144;
+      --fg: #E8EBF3;
+      --muted: #9AA3B8;
+      --accent: #8D9AFF;
+      --accent-fg: #0E121B;
+      --accent-tint: #222A55;
+      --good: #4CC38A;
+      --good-tint: #143228;
+      --warn: #E3B04B;
+      --warn-tint: #3A2F14;
+      --bad: #F27D75;
+      --bad-tint: #3E1D1F;
+      --p-fb: #6EA1FF;
+      --p-ig: #F07AB6;
+      --p-tt: #3FD0D0;
+      --p-yt: #FF7A6B;
+      --p-li: #6CB4F0;
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font: 14px/1.5 var(--font-b);
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px))
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-family: var(--font-d);
+      margin: 0;
+      letter-spacing: -.01em;
+      text-wrap: balance
+    }
+
+    h1 {
+      font-size: 26px;
+      line-height: 1.2
+    }
+
+    h2 {
+      font-size: 16px
+    }
+
+    p {
+      margin: 0
+    }
+
+    button,
+    select,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      gap: 32px;
+      max-width: 1360px;
+      margin: 0 auto;
+      padding-block: 16px
+    }
+
+    .side {
+      position: sticky;
+      top: calc(env(safe-area-inset-top, 0px) + 16px);
+      align-self: start;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font: 700 18px var(--font-d)
+    }
+
+    .brand i {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      display: grid;
+      place-items: center;
+      font: 700 15px var(--font-d);
+      font-style: normal
+    }
+
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 2px
+    }
+
+    .nav button {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 0;
+      border-radius: 8px;
+      background: none;
+      cursor: pointer;
+      text-align: left;
+      color: var(--muted);
+      font-weight: 500
+    }
+
+    .nav button:hover {
+      background: var(--surface-2);
+      color: var(--fg)
+    }
+
+    .nav button.on {
+      background: var(--accent-tint);
+      color: var(--accent)
+    }
+
+    .nav button.cta {
+      background: var(--accent);
+      color: var(--accent-fg);
+      margin-block: 6px
+    }
+
+    .nav button.cta:hover {
+      filter: brightness(1.08)
+    }
+
+    .who {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line)
+    }
+
+    .who label,
+    .lbl {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: .04em;
+      text-transform: uppercase
+    }
+
+    .who small {
+      color: var(--muted);
+      font-size: 12px
+    }
+
+    select,
+    input[type=text],
+    input[type=email],
+    input[type=datetime-local],
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+      min-height: 38px
+    }
+
+    textarea {
+      resize: vertical;
+      line-height: 1.5
+    }
+
+    .topbar,
+    .tabbar {
+      display: none
+    }
+
+    main {
+      min-width: 0;
+      padding-bottom: 24px
+    }
+
+    .page-h {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 16px;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 20px
+    }
+
+    .sub {
+      color: var(--muted);
+      margin-top: 4px
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      min-height: 38px
+    }
+
+    .btn:hover {
+      background: var(--surface-2)
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg)
+    }
+
+    .btn.primary:hover {
+      filter: brightness(1.08)
+    }
+
+    .btn.sm {
+      min-height: 30px;
+      padding: 3px 10px;
+      font-size: 13px
+    }
+
+    .btn.danger {
+      color: var(--bad)
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      min-width: 0
+    }
+
+    .card-h {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line)
+    }
+
+    .card-b {
+      padding: 16px
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px
+    }
+
+    .kpi {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: left;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      min-width: 0
+    }
+
+    button.kpi {
+      cursor: pointer
+    }
+
+    button.kpi:hover {
+      border-color: var(--accent)
+    }
+
+    .kpi b {
+      font: 600 30px/1.1 var(--font-d);
+      font-variant-numeric: tabular-nums
+    }
+
+    .kpi span {
+      color: var(--muted)
+    }
+
+    .kpi.bad b {
+      color: var(--bad)
+    }
+
+    .kpi.warn b {
+      color: var(--warn)
+    }
+
+    .cols {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0
+    }
+
+    .empty {
+      padding: 20px 16px;
+      color: var(--muted)
+    }
+
+    .prow {
+      display: grid;
+      grid-template-columns: 84px minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: 0;
+      border-top: 1px solid var(--line);
+      padding: 12px 16px;
+      cursor: pointer
+    }
+
+    .card>.prow:first-child,
+    .card-h+.prow {
+      border-top: 0
+    }
+
+    .prow:hover {
+      background: var(--surface-2)
+    }
+
+    .pr-when {
+      display: flex;
+      flex-direction: column
+    }
+
+    .pr-when small {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums
+    }
+
+    .pr-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0
+    }
+
+    .pr-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0
+    }
+
+    .pr-top b {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    .pr-top em {
+      font-style: normal;
+      color: var(--muted);
+      font-size: 12px
+    }
+
+    .pr-cap {
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    .pr-side {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px
+    }
+
+    .pdots {
+      display: flex;
+      gap: 3px
+    }
+
+    .pd {
+      font: 600 10px/1 var(--font-b);
+      font-style: normal;
+      padding: 3px 4px;
+      border-radius: 5px;
+      color: var(--sc);
+      background: var(--st)
+    }
+
+    .av {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: hsl(var(--h) 45% 40%);
+      color: #fff;
+      font: 600 13px var(--font-d);
+      flex: none
+    }
+
+    .av.lg {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      font-size: 20px
+    }
+
+    .pill {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 99px;
+      color: var(--sc);
+      background: var(--st);
+      white-space: nowrap
+    }
+
+    .st-draft {
+      --sc: var(--muted);
+      --st: var(--surface-2)
+    }
+
+    .st-scheduled,
+    .st-publishing {
+      --sc: var(--accent);
+      --st: var(--accent-tint)
+    }
+
+    .st-published {
+      --sc: var(--good);
+      --st: var(--good-tint)
+    }
+
+    .st-partial {
+      --sc: var(--warn);
+      --st: var(--warn-tint)
+    }
+
+    .st-failed {
+      --sc: var(--bad);
+      --st: var(--bad-tint)
+    }
+
+    .pchip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px 3px 4px;
+      border-radius: 99px;
+      color: var(--c);
+      background: color-mix(in srgb, var(--c) 14%, transparent);
+      font-weight: 500;
+      font-size: 13px;
+      white-space: nowrap
+    }
+
+    .pchip b {
+      display: grid;
+      place-items: center;
+      min-width: 22px;
+      height: 20px;
+      padding: 0 3px;
+      border-radius: 99px;
+      background: var(--c);
+      color: var(--surface);
+      font-size: 10px
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--good);
+      flex: none
+    }
+
+    .dot.expiring {
+      background: var(--warn)
+    }
+
+    .dot.expired {
+      background: var(--bad)
+    }
+
+    .att {
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px 12px;
+      align-items: center
+    }
+
+    .card-h+.att {
+      border-top: 0
+    }
+
+    .att .t {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      align-items: center
+    }
+
+    .att p {
+      grid-column: 1;
+      color: var(--muted);
+      font-size: 13px
+    }
+
+    .att .btn {
+      grid-column: 2;
+      grid-row: 1 / span 2
+    }
+
+    .crow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+      width: 100%;
+      text-align: left;
+      background: none;
+      border-inline: 0;
+      border-bottom: 0;
+      cursor: pointer
+    }
+
+    .card-h+.crow {
+      border-top: 0
+    }
+
+    .crow:hover {
+      background: var(--surface-2)
+    }
+
+    .crow .m {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column
+    }
+
+    .crow .m small {
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    .dots6 {
+      display: flex;
+      gap: 4px
+    }
+
+    .cgrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px
+    }
+
+    .ccard {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 16px;
+      text-align: left;
+      cursor: pointer
+    }
+
+    .ccard:hover {
+      border-color: var(--accent)
+    }
+
+    .ccard .hd {
+      display: flex;
+      gap: 12px;
+      align-items: center
+    }
+
+    .ccard .hd span:last-child {
+      display: flex;
+      flex-direction: column;
+      min-width: 0
+    }
+
+    .ccard small {
+      color: var(--muted)
+    }
+
+    .accs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px
+    }
+
+    .accs .pchip {
+      position: relative
+    }
+
+    .ccard .st {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 13px;
+      gap: 8px;
+      flex-wrap: wrap
+    }
+
+    .arow {
+      display: grid;
+      grid-template-columns: 150px minmax(0, 1fr) auto;
+      gap: 8px 12px;
+      align-items: center;
+      padding: 12px 16px;
+      border-top: 1px solid var(--line)
+    }
+
+    .card-h+.arow {
+      border-top: 0
+    }
+
+    .arow .s {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted)
+    }
+
+    .arow .btns {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end
+    }
+
+    .back {
+      background: none;
+      border: 0;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 0;
+      margin-bottom: 10px;
+      display: inline-flex;
+      gap: 6px;
+      align-items: center
+    }
+
+    .back:hover {
+      color: var(--fg)
+    }
+
+    .cal-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px
+    }
+
+    .cal-bar .nv {
+      display: flex;
+      gap: 8px;
+      align-items: center
+    }
+
+    .cal-bar h2 {
+      min-width: 140px;
+      text-align: center;
+      font-size: 18px
+    }
+
+    .cal-bar select {
+      width: auto;
+      min-width: 180px
+    }
+
+    .cal {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--surface)
+    }
+
+    .cal .wd {
+      padding: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      border-bottom: 1px solid var(--line)
+    }
+
+    .day {
+      min-height: 108px;
+      padding: 6px;
+      border: 0;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      background: none;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      align-items: stretch
+    }
+
+    .day:nth-child(7n) {
+      border-right: 0
+    }
+
+    .day:hover {
+      background: var(--surface-2)
+    }
+
+    .day.dim {
+      background: var(--bg);
+      color: var(--muted)
+    }
+
+    .day.sel {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px
+    }
+
+    .day .dn {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%
+    }
+
+    .day.today .dn {
+      background: var(--accent);
+      color: var(--accent-fg)
+    }
+
+    .cc {
+      display: block;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: var(--sc);
+      background: var(--st);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .more {
+      font-size: 11px;
+      color: var(--muted)
+    }
+
+    .dotsrow {
+      display: none;
+      gap: 3px;
+      flex-wrap: wrap
+    }
+
+    .dotsrow i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--sc)
+    }
+
+    .comp {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start
+    }
+
+    .form {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding: 20px
+    }
+
+    .fld {
+      display: flex;
+      flex-direction: column;
+      gap: 8px
+    }
+
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 2px;
+      background: var(--surface-2);
+      align-self: flex-start;
+      flex-wrap: wrap
+    }
+
+    .seg button {
+      border: 0;
+      background: none;
+      padding: 6px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: 500;
+      color: var(--muted)
+    }
+
+    .seg button.on {
+      background: var(--surface);
+      color: var(--fg);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .12)
+    }
+
+    .drop {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      text-align: center;
+      border: 1.5px dashed var(--line);
+      border-radius: 12px;
+      padding: 22px 16px;
+      cursor: pointer;
+      color: var(--muted)
+    }
+
+    .drop:hover,
+    .drop.over {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-tint)
+    }
+
+    .files {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px
+    }
+
+    .file {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 4px 6px 4px 10px;
+      max-width: 100%;
+      min-width: 0
+    }
+
+    .file span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 200px
+    }
+
+    .file button {
+      border: 0;
+      background: none;
+      cursor: pointer;
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      padding: 2px
+    }
+
+    .plats {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 8px
+    }
+
+    .plat {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      text-align: left;
+      padding: 10px 12px;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+      cursor: pointer;
+      min-width: 0
+    }
+
+    .plat.on {
+      border-color: var(--accent);
+      background: var(--accent-tint)
+    }
+
+    .plat:disabled {
+      opacity: .5;
+      cursor: not-allowed
+    }
+
+    .plat small {
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%
+    }
+
+    .banner {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px
+    }
+
+    .banner.bad {
+      background: var(--bad-tint);
+      color: var(--bad)
+    }
+
+    .banner.warn {
+      background: var(--warn-tint);
+      color: var(--warn)
+    }
+
+    .row2 {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center
+    }
+
+    .row2 input[type=datetime-local] {
+      width: auto;
+      min-width: 220px
+    }
+
+    .cnt {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: right;
+      font-variant-numeric: tabular-nums
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-top: 4px
+    }
+
+    .pv {
+      position: sticky;
+      top: calc(env(safe-area-inset-top, 0px) + 16px)
+    }
+
+    .pv-in {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px
+    }
+
+    .pv-h {
+      display: flex;
+      gap: 10px;
+      align-items: center
+    }
+
+    .pv-h small {
+      color: var(--muted);
+      display: block
+    }
+
+    .pv-m {
+      aspect-ratio: 4/3;
+      max-width: 100%;
+      border-radius: 10px;
+      background: var(--surface-2);
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      overflow: hidden;
+      text-align: center;
+      padding: 8px
+    }
+
+    .pv-m img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover
+    }
+
+    .pv-cap {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere
+    }
+
+    .pv-cap.ph {
+      color: var(--muted)
+    }
+
+    .tbl {
+      width: 100%;
+      border-collapse: collapse
+    }
+
+    .tbl td,
+    .tbl th {
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top
+    }
+
+    .tbl th {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      border-top: 0
+    }
+
+    .tw {
+      overflow-x: auto
+    }
+
+    .who-c {
+      display: flex;
+      gap: 10px;
+      align-items: center
+    }
+
+    .who-c small {
+      color: var(--muted);
+      display: block
+    }
+
+    .tgl {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px
+    }
+
+    .tgl button {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      border-radius: 99px;
+      padding: 3px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--muted)
+    }
+
+    .tgl button.on {
+      background: var(--accent-tint);
+      border-color: transparent;
+      color: var(--accent);
+      font-weight: 500
+    }
+
+    .tgl button:disabled {
+      cursor: default
+    }
+
+    .tgl span.all {
+      color: var(--muted)
+    }
+
+    #drawer,
+    #modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none
+    }
+
+    #drawer.open,
+    #modal.open {
+      display: block
+    }
+
+    .scrim {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 11, 20, .55)
+    }
+
+    .sheet {
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: min(460px, 100%);
+      background: var(--surface);
+      border-left: 1px solid var(--line);
+      overflow: auto;
+      padding: calc(20px + env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px
+    }
+
+    .sheet header {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start
+    }
+
+    .sheet .meta {
+      color: var(--muted);
+      display: flex;
+      gap: 6px 14px;
+      flex-wrap: wrap
+    }
+
+    .cap {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      padding: 12px;
+      background: var(--surface-2);
+      border-radius: 10px
+    }
+
+    .trow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      align-items: center;
+      padding: 12px 0;
+      border-top: 1px solid var(--line)
+    }
+
+    .trow .th {
+      color: var(--muted);
+      flex: 1;
+      min-width: 80px;
+      overflow: hidden;
+      text-overflow: ellipsis
+    }
+
+    .terr {
+      flex-basis: 100%;
+      color: var(--bad);
+      font-size: 13px
+    }
+
+    .dlg {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(440px, calc(100% - 32px));
+      max-height: calc(100% - 32px);
+      overflow: auto;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px
+    }
+
+    .dlg .acts {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: 13px
+    }
+
+    #toast {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+      background: var(--fg);
+      color: var(--bg);
+      padding: 10px 16px;
+      border-radius: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s, transform .2s;
+      z-index: 80;
+      max-width: calc(100% - 32px);
+      font-weight: 500
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%)
+    }
+
+    #toast.bad {
+      background: var(--bad);
+      color: #fff
+    }
+
+    .roles {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      padding: 16px
+    }
+
+    .roles div {
+      display: flex;
+      flex-direction: column;
+      gap: 2px
+    }
+
+    .roles span {
+      color: var(--muted);
+      font-size: 13px
+    }
+
+    .seg.sm button {
+      padding: 3px 10px;
+      font-size: 13px
+    }
+
+    .spark {
+      display: block;
+      flex: none
+    }
+
+    .dl {
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      font-weight: 600
+    }
+
+    .dl.pos {
+      color: var(--good)
+    }
+
+    .dl.neg {
+      color: var(--bad)
+    }
+
+    .bar {
+      padding: 10px 16px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px 10px;
+      align-items: center;
+      border-top: 1px solid var(--line)
+    }
+
+    .card-h+.bar {
+      border-top: 0
+    }
+
+    .bl {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      min-width: 0
+    }
+
+    .bar b {
+      font: 600 15px var(--font-d);
+      font-variant-numeric: tabular-nums
+    }
+
+    .bt {
+      grid-column: 1 / -1;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      overflow: hidden
+    }
+
+    .bt i {
+      display: block;
+      height: 100%;
+      border-radius: 99px
+    }
+
+    .pgrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 12px;
+      padding: 16px
+    }
+
+    .pt {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0
+    }
+
+    .pt .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap
+    }
+
+    .pt .big {
+      font: 600 24px/1.1 var(--font-d);
+      font-variant-numeric: tabular-nums
+    }
+
+    .pt .fl {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 8px
+    }
+
+    .pt .kv {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 13px
+    }
+
+    .pt .kv b {
+      color: var(--fg);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums
+    }
+
+    .pt .hd2 {
+      color: var(--muted);
+      font-size: 12px
+    }
+
+    .tbl td.num,
+    .tbl th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center
+    }
+
+    .toolbar select {
+      width: auto;
+      min-width: 180px
+    }
+
+    @media (max-width:980px) {
+
+      .cols,
+      .comp {
+        grid-template-columns: minmax(0, 1fr)
+      }
+
+      .pv {
+        position: static
+      }
+    }
+
+    @media (max-width:860px) {
+      .app {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        padding-top: calc(env(safe-area-inset-top, 0px) + 12px)
+      }
+
+      .side {
+        display: none
+      }
+
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px
+      }
+
+      .topbar select {
+        width: auto;
+        max-width: 200px
+      }
+
+      main {
+        padding-bottom: 88px
+      }
+
+      .tabbar {
+        display: flex;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        background: var(--surface);
+        border-top: 1px solid var(--line);
+        padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+        justify-content: space-around
+      }
+
+      .tabbar button {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font-size: 11px;
+        padding: 4px 0;
+        cursor: pointer
+      }
+
+      .tabbar button.on {
+        color: var(--accent)
+      }
+
+      .tabbar button.cta span.ico {
+        background: var(--accent);
+        color: var(--accent-fg);
+        border-radius: 10px;
+        padding: 4px 14px
+      }
+
+      #toast {
+        bottom: calc(84px + env(safe-area-inset-bottom, 0px))
+      }
+
+      h1 {
+        font-size: 22px
+      }
+    }
+
+    @media (max-width:700px) {
+      .day {
+        min-height: 56px;
+        padding: 4px
+      }
+
+      .day .cc,
+      .day .more {
+        display: none
+      }
+
+      .day .dotsrow {
+        display: flex
+      }
+
+      .prow {
+        grid-template-columns: minmax(0, 1fr) auto
+      }
+
+      .pr-when {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        gap: 8px;
+        align-items: baseline
+      }
+
+      .arow {
+        grid-template-columns: minmax(0, 1fr)
+      }
+
+      .arow .btns {
+        justify-content: flex-start
+      }
+
+      .sheet {
+        width: 100%;
+        border-left: 0
+      }
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+      #toast {
+        transition: none
+      }
+    }
+  </style>
+
+  <div class="app">
+    <aside class="side" id="side"></aside>
+    <div>
+      <div class="topbar" id="topbar"></div>
+      <main id="view"></main>
+    </div>
+  </div>
+  <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+  <div id="drawer"></div>
+  <div id="modal"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      var NOW = new Date(2026, 11, 8, 0, 12);
+      var $ = function (s) { return document.querySelector(s); };
+      var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+      var addDays = function (d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; };
+      var at = function (off, h, m) { var x = addDays(NOW, off); x.setHours(h, m || 0, 0, 0); return x; };
+      var pad = function (n) { return String(n).padStart(2, '0'); };
+      var key = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+      var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      var MONL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      var fmtT = function (d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+      var fmtD = function (d) { return DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()]; };
+      var fmtDT = function (d) { return fmtD(d) + ', ' + fmtT(d); };
+      var whenLabel = function (d) { var k = key(d); if (k === key(NOW)) return 'Today'; if (k === key(addDays(NOW, 1))) return 'Tomorrow'; if (k === key(addDays(NOW, -1))) return 'Yesterday'; return fmtD(d); };
+
+      var I = {
+        dash: '<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',
+        cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+        plus: '<path d="M12 5v14M5 12h14"/>',
+        brief: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+        users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.6 3.4-5.5 6.5-5.5s5.8 1.9 6.5 5.5"/><path d="M16 5a3.2 3.2 0 0 1 0 6.2M18 14.8c2 .6 3.3 2.3 3.5 5.2"/>',
+        x: '<path d="M6 6l12 12M18 6L6 18"/>',
+        chart: '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+        up: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>',
+        left: '<path d="M15 5l-7 7 7 7"/>',
+        right: '<path d="M9 5l7 7-7 7"/>'
+      };
+      var ic = function (n, s) { s = s || 18; return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[n] + '</svg>'; };
+
+      var ALL = ['video', 'carousel', 'photo'];
+      var PL = {
+        fb: { n: 'Facebook', s: 'FB', types: ALL, story: true },
+        ig: { n: 'Instagram', s: 'IG', types: ALL, max: 2200, story: true },
+        tt: { n: 'TikTok', s: 'TT', types: ALL },
+        yt: { n: 'YouTube', s: 'YT', types: ['video'], note: 'YouTube takes video only' },
+        li: { n: 'LinkedIn', s: 'IN', types: ALL, max: 3000 }
+      };
+      var TYPES = { video: 'Video', carousel: 'Carousel', photo: 'Photo' };
+      var LABEL = { draft: 'Draft', scheduled: 'Scheduled', publishing: 'Publishing', published: 'Published', partial: 'Partly published', failed: 'Failed' };
+      var TLABEL = { queued: 'Queued', uploading: 'Uploading', published: 'Published', failed: 'Failed' };
+      var TST = { queued: 'scheduled', uploading: 'publishing', published: 'published', failed: 'failed' };
+      var STATUS_TXT = { ok: 'Connected', expiring: 'Login expires soon', expired: 'Login expired' };
+
+      var A = function (p, h, s) { return { p: p, handle: h, status: s || 'ok' }; };
+      var clients = [
+        { id: 1, name: 'Noor Bakers', tz: 'Asia/Karachi', accounts: [A('fb', 'noorbakers.pk'), A('ig', '@noor.bakers'), A('tt', '@noorbakers'), A('yt', 'Noor Bakers')] },
+        { id: 2, name: 'Zaiqa Foods', tz: 'Asia/Karachi', accounts: [A('fb', 'zaiqafoods'), A('ig', '@zaiqa.foods'), A('tt', '@zaiqafoods', 'expired'), A('yt', 'Zaiqa Foods', 'expiring')] },
+        { id: 3, name: 'Bright Smile Dental', tz: 'Asia/Karachi', accounts: [A('fb', 'brightsmile.dental'), A('ig', '@brightsmile.dental'), A('li', 'Bright Smile Dental'), A('yt', 'Bright Smile')] },
+        { id: 4, name: 'FitLab Gym', tz: 'Asia/Karachi', accounts: [A('fb', 'fitlab.gym'), A('ig', '@fitlab.gym'), A('tt', '@fitlabgym'), A('yt', 'FitLab')] },
+        { id: 5, name: 'Urban Threads', tz: 'Asia/Karachi', accounts: [A('fb', 'urbanthreads.pk'), A('ig', '@urbanthreads.pk'), A('tt', '@urbanthreads')] },
+        { id: 6, name: 'Lahore Realty', tz: 'Asia/Karachi', accounts: [A('fb', 'lahorerealty'), A('ig', '@lahore.realty', 'expiring'), A('li', 'Lahore Realty'), A('yt', 'Lahore Realty TV')] },
+        { id: 7, name: 'Craft & Brew', tz: 'Asia/Karachi', accounts: [A('fb', 'craftandbrew.cafe'), A('ig', '@craftandbrew'), A('tt', '@craftandbrew')] },
+        { id: 8, name: 'Sunrise Academy', tz: 'Asia/Karachi', accounts: [A('fb', 'sunrise.academy'), A('ig', '@sunrise.academy'), A('yt', 'Sunrise Academy')] }
+      ];
+      clients.forEach(function (c) { c.hue = (c.id * 47 + 20) % 360; });
+      var users = [
+        { id: 1, name: 'Ayesha Khan', email: 'ayesha@youragency.pk', role: 'Admin', clients: [] },
+        { id: 2, name: 'Sara Malik', email: 'sara@youragency.pk', role: 'Manager', clients: [1, 2, 3, 4] },
+        { id: 3, name: 'Bilal Ahmed', email: 'bilal@youragency.pk', role: 'Editor', clients: [5, 6] },
+        { id: 4, name: 'Hira Siddiqui', email: 'hira@youragency.pk', role: 'Editor', clients: [3, 7, 8] }
+      ];
+      var cur = users[0];
+      var T = function (list, status, fail) { return list.split(' ').map(function (p) { var t = { p: p, status: status }; if (fail && fail.p === p) { t.status = 'failed'; t.err = fail.err; t.auth = !!fail.auth; } return t; }); };
+      var posts = [
+        { id: 1, clientId: 1, type: 'video', caption: 'Weekend special: zafrani doodh cake, ab sirf 1,450 mein. DM ya WhatsApp par order karein.', when: at(-6, 10), targets: T('fb ig tt yt', 'published') },
+        { id: 2, clientId: 4, type: 'carousel', caption: '12-week transformation: Hamza ne 14 kg kam kiye. Swipe karke dekhein.', when: at(-5, 18, 30), targets: T('fb ig tt', 'published') },
+        { id: 3, clientId: 3, type: 'photo', caption: 'Free dental check-up camp, Saturday 10am se 2pm. Seats limited.', when: at(-4, 12), targets: T('fb ig li', 'published') },
+        { id: 4, clientId: 2, type: 'video', caption: 'Friday biryani, dum ke saath. Kitchen se seedha aap tak.', when: at(-3, 19), targets: T('fb ig tt', 'published', { p: 'tt', err: 'Login expired. Reconnect this account.', auth: true }) },
+        { id: 5, clientId: 5, type: 'carousel', caption: 'Winter drop is live. Hoodies, shawls aur layered basics.', when: at(-2, 11), targets: T('fb ig tt', 'published') },
+        { id: 6, clientId: 6, type: 'photo', caption: 'New listing: 1 kanal house, DHA Phase 6. Viewing by appointment.', when: at(-1, 15), targets: T('fb ig li', 'published') },
+        { id: 7, clientId: 7, type: 'video', caption: 'Cold brew, 3 ways. Which one is yours?', when: at(-1, 20), targets: T('fb ig tt', 'published') },
+        { id: 8, clientId: 8, type: 'video', caption: 'Admissions open for 2027. Campus tour inside.', when: at(-1, 9), targets: T('fb ig yt', 'published', { p: 'yt', err: 'YouTube daily upload limit reached. Try again later.', auth: false }) },
+        { id: 9, clientId: 1, type: 'photo', caption: 'Fresh sourdough, out of the oven at 9am.', when: at(0, 9), targets: T('fb ig', 'queued') },
+        { id: 10, clientId: 4, type: 'video', caption: 'Leg day in 60 seconds. Save this for tomorrow.', when: at(0, 18), targets: T('fb ig tt yt', 'queued') },
+        { id: 11, clientId: 3, type: 'carousel', caption: '5 habits for stronger teeth. Number 3 surprises everyone.', when: at(1, 10, 30), targets: T('fb ig li', 'queued') },
+        { id: 12, clientId: 5, type: 'video', caption: 'Styling one shawl four ways.', when: at(1, 14), targets: T('fb ig tt', 'queued') },
+        { id: 13, clientId: 8, type: 'photo', caption: 'Science fair winners, class 8.', when: at(2, 9, 30), targets: T('fb ig', 'queued') },
+        { id: 14, clientId: 6, type: 'video', caption: 'Walkthrough: 10 marla, Bahria Town.', when: at(3, 11), targets: T('fb yt li', 'queued') },
+        { id: 15, clientId: 1, type: 'video', caption: 'Behind the counter: how our cinnamon rolls are made.', when: at(4, 19), targets: T('fb ig tt yt', 'queued') },
+        { id: 16, clientId: 7, type: 'carousel', caption: 'Winter menu, page by page.', when: at(5, 21), targets: T('fb ig tt', 'queued') },
+        { id: 17, clientId: 2, type: 'video', caption: 'Sunday nihari special. Pre-orders open.', when: at(6, 13), targets: T('fb ig tt', 'queued') },
+        { id: 18, clientId: 4, type: 'photo', caption: 'New year, new membership offer.', when: at(9, 8), targets: T('fb ig', 'queued') },
+        { id: 19, clientId: 3, type: 'photo', caption: 'Smile makeover: before and after.', when: at(12, 12), targets: T('fb ig li', 'queued') },
+        { id: 20, clientId: 5, type: 'carousel', caption: 'Draft: Eid collection teaser', when: at(7, 10), draft: true, targets: T('fb ig tt', 'queued') }
+      ];
+      posts.forEach(function (p) { p.media = ['sample-' + p.id + (p.type === 'video' ? '.mp4' : '.jpg')]; });
+      function addStories(id, st) { var p = posts.find(function (x) { return x.id === id; });['fb', 'ig'].forEach(function (k) { if (p.targets.some(function (t) { return t.p === k; })) p.targets.push({ p: k, kind: 'story', status: st }); }); }
+      [9, 10, 11, 12, 15].forEach(function (id) { addStories(id, 'queued'); });
+      [1, 2, 5, 7].forEach(function (id) { addStories(id, 'published'); });
+      var nextPid = 100, nextCid = 9, nextUid = 5;
+      var openPostId = null, cmp = null;
+      var calState = { y: 2026, m: 11, day: key(NOW), client: 'all' };
+
+      var client = function (id) { return clients.find(function (c) { return c.id === id; }); };
+      var acc = function (cid, p) { var c = client(cid); return c ? c.accounts.find(function (a) { return a.p === p; }) : null; };
+      var isAdmin = function () { return cur.role === 'Admin'; };
+      var canConnect = function () { return cur.role !== 'Editor'; };
+      var visibleClients = function () { return isAdmin() ? clients : clients.filter(function (c) { return cur.clients.indexOf(c.id) > -1; }); };
+      var visiblePosts = function () { var ids = visibleClients().map(function (c) { return c.id; }); return posts.filter(function (p) { return ids.indexOf(p.clientId) > -1; }); };
+      var postState = function (p) {
+        if (p.draft) return 'draft';
+        var s = p.targets.map(function (t) { return t.status; });
+        if (s.every(function (x) { return x === 'published'; })) return 'published';
+        if (s.some(function (x) { return x === 'uploading'; })) return 'publishing';
+        if (s.some(function (x) { return x === 'failed'; })) return s.some(function (x) { return x === 'published'; }) ? 'partial' : 'failed';
+        return 'scheduled';
+      };
+      var sorted = function (list) { return list.slice().sort(function (a, b) { return a.when - b.when; }); };
+      var attention = function () { var out = []; visiblePosts().forEach(function (p) { p.targets.forEach(function (t) { if (t.status === 'failed') out.push({ p: p, t: t }); }); }); return out; };
+      var toRenew = function () { var out = []; visibleClients().forEach(function (c) { c.accounts.forEach(function (a) { if (a.status !== 'ok') out.push({ c: c, a: a }); }); }); return out; };
+
+      var av = function (c, lg) { return '<span class="av' + (lg ? ' lg' : '') + '" style="--h:' + c.hue + '">' + esc(c.name.charAt(0)) + '</span>'; };
+      var pchip = function (p, label, story) { return '<span class="pchip" style="--c:var(--p-' + p + ')"><b>' + PL[p].s + '</b>' + (label === false ? '' : PL[p].n + (story ? ' Story' : '')) + '</span>'; };
+      var tk = function (t) { return t.p + (t.kind === 'story' ? ':story' : ''); };
+      var tname = function (t) { return PL[t.p].n + (t.kind === 'story' ? ' Story' : ''); };
+      var pill = function (st) { return '<span class="pill st-' + st + '">' + LABEL[st] + '</span>'; };
+      var tpill = function (s) { return '<span class="pill st-' + TST[s] + '">' + TLABEL[s] + '</span>'; };
+
+      function toast(msg, kind) { var t = $('#toast'); t.textContent = msg; t.className = 'show' + (kind === 'bad' ? ' bad' : ''); clearTimeout(toast.h); toast.h = setTimeout(function () { t.className = ''; }, 3400); }
+
+      function runTargets(p, only) {
+        var list = only ? p.targets.filter(function (t) { return only.indexOf(tk(t)) > -1; }) : p.targets;
+        list.forEach(function (t, i) {
+          t.status = 'uploading'; t.err = null; t.auth = false;
+          setTimeout(function () {
+            var a = acc(p.clientId, t.p);
+            if (!a) { t.status = 'failed'; t.err = 'This account is not connected.'; t.auth = true; }
+            else if (a.status === 'expired') { t.status = 'failed'; t.err = 'Login expired. Reconnect this account.'; t.auth = true; }
+            else t.status = 'published';
+            refresh();
+          }, 900 + i * 700);
+        });
+        refresh();
+      }
+      function refresh() { if (route().n !== 'new') render(); renderDrawer(); }
+
+      /* ---------- views ---------- */
+      function postRow(p) {
+        var c = client(p.clientId), st = postState(p);
+        return '<button class="prow" data-act="open" data-id="' + p.id + '"><span class="pr-when"><b>' + (st === 'draft' ? 'Draft' : whenLabel(p.when)) + '</b><small>' + (st === 'draft' ? 'No time set' : fmtT(p.when)) + '</small></span>' +
+          '<span class="pr-main"><span class="pr-top">' + av(c) + '<b>' + esc(c.name) + '</b><em>' + TYPES[p.type] + (p.targets.some(function (t) { return t.kind === 'story'; }) ? ' + Story' : '') + '</em></span><span class="pr-cap">' + (esc(p.caption) || 'No caption') + '</span></span>' +
+          '<span class="pr-side"><span class="pdots">' + p.targets.map(function (t) { return '<i class="pd st-' + TST[t.status] + '" title="' + tname(t) + ': ' + TLABEL[t.status] + '">' + PL[t.p].s + (t.kind === 'story' ? ' S' : '') + '</i>'; }).join('') + '</span>' + pill(st) + '</span></button>';
+      }
+      function attRow(x) {
+        var c = client(x.p.clientId), t = x.t;
+        var btn = t.auth ? '<button class="btn sm primary" data-act="relog" data-cid="' + c.id + '" data-p="' + t.p + '">Reconnect</button>' : '<button class="btn sm primary" data-act="retry" data-id="' + x.p.id + '" data-p="' + tk(t) + '">Retry</button>';
+        return '<div class="att"><div class="t">' + av(c) + '<b>' + esc(c.name) + '</b>' + pchip(t.p, undefined, t.kind === 'story') + '<span class="note">' + whenLabel(x.p.when) + ', ' + fmtT(x.p.when) + '</span></div><p>' + esc(t.err || 'Failed') + '</p>' + btn + '</div>';
+      }
+
+      function dashboard() {
+        var vc = visibleClients(), vp = visiblePosts();
+        var sched = vp.filter(function (p) { return postState(p) === 'scheduled'; }).length;
+        var weekAgo = addDays(NOW, -7);
+        var pub = vp.filter(function (p) { return postState(p) === 'published' && p.when >= weekAgo; }).length;
+        var att = attention(), ren = toRenew();
+        var next = sorted(vp.filter(function (p) { var s = postState(p); return (s === 'scheduled' || s === 'publishing') && p.when <= addDays(NOW, 2); }));
+        var cl = vc.map(function (c) {
+          var up = sorted(vp.filter(function (p) { return p.clientId === c.id && postState(p) === 'scheduled'; }))[0];
+          return '<button class="crow" data-go="client-' + c.id + '">' + av(c) + '<span class="m"><b>' + esc(c.name) + '</b><small>' + (up ? 'Next: ' + whenLabel(up.when) + ', ' + fmtT(up.when) : 'Nothing scheduled') + '</small></span><span class="dots6">' + c.accounts.map(function (a) { return '<span title="' + PL[a.p].n + ': ' + STATUS_TXT[a.status] + '" class="pchip" style="--c:var(--p-' + a.p + ');padding:2px 3px"><b>' + PL[a.p].s + '</b></span>'; }).join('') + '</span></button>';
+        }).join('');
+        return '<div class="page-h"><div><h1>Overview</h1><p class="sub">' + fmtD(NOW) + ' · times in PKT · sample data</p></div><button class="btn primary" data-go="new">' + ic('plus', 16) + 'New post</button></div>' +
+          '<div class="kpis">' +
+          '<button class="kpi" data-go="calendar"><b>' + sched + '</b><span>Scheduled</span></button>' +
+          '<button class="kpi" data-go="calendar"><b>' + pub + '</b><span>Published this week</span></button>' +
+          '<div class="kpi ' + (att.length ? 'bad' : '') + '"><b>' + att.length + '</b><span>Failed, need attention</span></div>' +
+          '<button class="kpi ' + (ren.length ? 'warn' : '') + '" data-go="clients"><b>' + ren.length + '</b><span>Logins to renew</span></button></div>' +
+          '<div class="cols"><div class="stack">' +
+          '<section class="card"><div class="card-h"><h2>Needs attention</h2></div>' + (att.length ? att.map(attRow).join('') : '<p class="empty">Every post went out. Nothing to fix.</p>') + '</section>' +
+          '<section class="card"><div class="card-h"><h2>Next 48 hours</h2><button class="btn sm" data-go="calendar">Calendar</button></div>' + (next.length ? next.map(postRow).join('') : '<p class="empty">Nothing scheduled in the next two days.</p>') + '</section>' +
+          '</div><div class="stack">' + audienceCard() + '<section class="card"><div class="card-h"><h2>Clients</h2><button class="btn sm" data-go="clients">All</button></div>' + (cl || '<p class="empty">No clients assigned to you yet.</p>') + '</section></div></div>';
+      }
+
+      function calendar() {
+        var y = calState.y, m = calState.m;
+        var first = new Date(y, m, 1), dim = new Date(y, m + 1, 0).getDate();
+        var lead = (first.getDay() + 6) % 7, rows = Math.ceil((lead + dim) / 7);
+        var vc = visibleClients();
+        var list = visiblePosts().filter(function (p) { return calState.client === 'all' || String(p.clientId) === String(calState.client); });
+        var byDay = {}; list.forEach(function (p) { var k = key(p.when); (byDay[k] = byDay[k] || []).push(p); });
+        var html = '';
+        ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (d) { html += '<div class="wd">' + d + '</div>'; });
+        for (var i = 0; i < rows * 7; i++) {
+          var d = new Date(y, m, 1 - lead + i), k = key(d), ps = sorted(byDay[k] || []);
+          html += '<button class="day' + (d.getMonth() !== m ? ' dim' : '') + (k === calState.day ? ' sel' : '') + (k === key(NOW) ? ' today' : '') + '" data-act="calday" data-day="' + k + '" aria-label="' + fmtD(d) + ', ' + ps.length + ' posts"><span class="dn">' + d.getDate() + '</span>' +
+            ps.slice(0, 3).map(function (p) { return '<span class="cc st-' + postState(p) + '">' + (postState(p) === 'draft' ? 'Draft' : fmtT(p.when)) + ' ' + esc(client(p.clientId).name.split(' ')[0]) + '</span>'; }).join('') +
+            (ps.length > 3 ? '<span class="more">+' + (ps.length - 3) + ' more</span>' : '') +
+            '<span class="dotsrow">' + ps.map(function (p) { return '<i class="st-' + postState(p) + '"></i>'; }).join('') + '</span></button>';
+        }
+        var sel = sorted(byDay[calState.day] || []);
+        var sd = calState.day.split('-'); var sdd = new Date(+sd[0], +sd[1] - 1, +sd[2]);
+        return '<div class="page-h"><div><h1>Calendar</h1><p class="sub">Every client, every platform, one schedule</p></div><button class="btn primary" data-go="new">' + ic('plus', 16) + 'New post</button></div>' +
+          '<div class="cal-bar"><div class="nv"><button class="btn sm" data-act="calprev" aria-label="Previous month">' + ic('left', 16) + '</button><h2>' + MONL[m] + ' ' + y + '</h2><button class="btn sm" data-act="calnext" aria-label="Next month">' + ic('right', 16) + '</button></div>' +
+          '<select id="calfilter" aria-label="Filter by client"><option value="all">All clients</option>' + vc.map(function (c) { return '<option value="' + c.id + '"' + (String(calState.client) === String(c.id) ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div>' +
+          '<div class="cal">' + html + '</div>' +
+          '<section class="card" style="margin-top:16px"><div class="card-h"><h2>' + fmtD(sdd) + '</h2><span class="note">' + sel.length + ' ' + (sel.length === 1 ? 'post' : 'posts') + '</span></div>' + (sel.length ? sel.map(postRow).join('') : '<p class="empty">No posts on this day. <button class="btn sm" data-go="new">Create one</button></p>') + '</section>';
+      }
+
+      function cmpInit(cid) {
+        var vc = visibleClients();
+        var c = (cid && vc.find(function (x) { return x.id === cid; })) || vc[0];
+        cmp = { cid: c ? c.id : null, type: 'video', files: [], caption: '', yt: '', when: 'now', dt: key(at(1, 10)) + 'T10:00', sel: null };
+        cmpDefaults();
+      }
+      function cmpDefaults() { var c = client(cmp.cid); cmp.sel = new Set(c ? c.accounts.filter(function (a) { return PL[a.p].types.indexOf(cmp.type) > -1; }).map(function (a) { return a.p; }) : []); cmp.story = new Set(Array.from(cmp.sel).filter(function (p) { return PL[p].story; })); }
+      function storyList() { return Object.keys(PL).filter(function (p) { return PL[p].story && cmp.sel.has(p) && cmp.story.has(p); }); }
+      function storyBlock() {
+        var opts = Object.keys(PL).filter(function (p) { return PL[p].story && cmp.sel.has(p); });
+        if (!opts.length) return '';
+        var note = cmp.type === 'carousel' ? 'Stories take one image, so the first slide is used.' : 'The same media goes up as a Story too. Stories disappear after 24 hours.';
+        return '<div class="fld"><span class="lbl">Also share as Story</span><div class="plats">' + opts.map(function (p) { var on = cmp.story.has(p); return '<button class="plat' + (on ? ' on' : '') + '" data-act="tstory" data-p="' + p + '" aria-pressed="' + on + '">' + pchip(p, undefined, true) + '<small>' + (on ? 'Story goes up with the post' : 'Feed post only') + '</small></button>'; }).join('') + '</div><span class="note">' + note + '</span></div>';
+      }
+      function pvHtml() {
+        var c = client(cmp.cid); if (!c) return '';
+        var first = cmp.files[0];
+        var media = first ? (first.kind === 'img' ? '<img src="' + first.url + '" alt="">' : '<span>' + esc(first.name) + (cmp.files.length > 1 ? '<br>+' + (cmp.files.length - 1) + ' more' : '') + '</span>') : '<span>No media yet</span>';
+        return '<section class="card pv"><div class="card-h"><h2>Preview</h2><span class="note">Generic layout</span></div><div class="pv-in"><div class="pv-h">' + av(c) + '<div><b>' + esc(c.name) + '</b><small>' + (cmp.when === 'now' ? 'Posting now' : 'Scheduled') + '</small></div></div><div class="pv-m">' + media + '</div><p id="pvcap" class="pv-cap' + (cmp.caption ? '' : ' ph') + '">' + (esc(cmp.caption) || 'Your caption appears here.') + '</p>' +
+          '<div class="accs">' + (cmp.sel.size ? Array.from(cmp.sel).map(function (p) { return pchip(p); }).join('') + storyList().map(function (p) { return pchip(p, undefined, true); }).join('') : '<span class="note">No platforms selected</span>') + '</div></div></section>';
+      }
+      function composer() {
+        var vc = visibleClients();
+        if (!vc.length) return '<div class="page-h"><h1>New post</h1></div><p class="empty">No clients are assigned to you yet. Ask an admin for access.</p>';
+        var c = client(cmp.cid);
+        var hint = { video: 'Add one video file', carousel: 'Add 2 or more images', photo: 'Add one image' }[cmp.type];
+        var banners = '';
+        cmp.sel.forEach(function (p) {
+          var a = acc(c.id, p); if (!a) return;
+          if (a.status === 'expired') banners += '<div class="banner bad"><span>' + PL[p].n + ' login has expired. This post will fail until you reconnect.</span>' + (canConnect() ? '<button class="btn sm" data-act="relog" data-cid="' + c.id + '" data-p="' + p + '">Reconnect</button>' : '<span>Ask a manager to reconnect.</span>') + '</div>';
+          else if (a.status === 'expiring') banners += '<div class="banner warn"><span>' + PL[p].n + ' login expires soon. Renew it to avoid failed posts.</span></div>';
+        });
+        if (cmp.sel.has('ig') && cmp.caption.length > PL.ig.max) banners += '<div class="banner warn"><span>Caption is over the Instagram limit of ' + PL.ig.max.toLocaleString('en-US') + ' characters.</span></div>';
+        var plats = c.accounts.map(function (a) {
+          var ok = PL[a.p].types.indexOf(cmp.type) > -1, on = cmp.sel.has(a.p);
+          return '<button class="plat' + (on ? ' on' : '') + '" data-act="tplat" data-p="' + a.p + '"' + (ok ? '' : ' disabled') + ' aria-pressed="' + on + '">' + pchip(a.p) + '<small><span class="dot ' + a.status + '"></span>' + esc(ok ? a.handle : PL[a.p].note) + '</small></button>';
+        }).join('');
+        var files = cmp.files.map(function (f, i) { return '<span class="file"><span>' + esc(f.name) + '</span><button data-act="rmfile" data-i="' + i + '" aria-label="Remove ' + esc(f.name) + '">' + ic('x', 14) + '</button></span>'; }).join('');
+        var primary = cmp.when === 'now' ? 'Post now' : 'Schedule post';
+        return '<div class="page-h"><div><h1>New post</h1><p class="sub">Write once, send to every account you tick</p></div></div>' +
+          '<div class="comp"><section class="card form">' +
+          '<div class="fld"><label class="lbl" for="cclient">Client</label><select id="cclient">' + vc.map(function (x) { return '<option value="' + x.id + '"' + (x.id === cmp.cid ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></div>' +
+          '<div class="fld"><span class="lbl">Post type</span><div class="seg" role="radiogroup" aria-label="Post type">' + ALL.map(function (t) { return '<button data-act="ctype" data-v="' + t + '" class="' + (cmp.type === t ? 'on' : '') + '" role="radio" aria-checked="' + (cmp.type === t) + '">' + TYPES[t] + '</button>'; }).join('') + '</div></div>' +
+          '<div class="fld"><span class="lbl">Media</span><label class="drop" id="drop" for="files">' + ic('up', 22) + '<b>' + hint + '</b><span>Click to choose, or drop files here</span></label><input id="files" type="file" hidden ' + (cmp.type === 'carousel' ? 'multiple ' : '') + 'accept="' + (cmp.type === 'video' ? 'video/*' : 'image/*') + '"><div class="files">' + files + '</div></div>' +
+          '<div class="fld"><label class="lbl" for="cap">Caption</label><textarea id="cap" rows="5" placeholder="Write your caption and hashtags">' + esc(cmp.caption) + '</textarea><span class="cnt"><span id="capc">' + cmp.caption.length + '</span> characters</span></div>' +
+          (cmp.sel.has('yt') ? '<div class="fld"><label class="lbl" for="yttitle">YouTube title</label><input type="text" id="yttitle" value="' + esc(cmp.yt) + '" placeholder="Required by YouTube"></div>' : '') +
+          '<div class="fld"><span class="lbl">Post to</span><div class="plats">' + plats + '</div></div>' + storyBlock() + banners +
+          '<div class="fld"><span class="lbl">When</span><div class="row2"><div class="seg"><button data-act="cwhen" data-v="now" class="' + (cmp.when === 'now' ? 'on' : '') + '">Now</button><button data-act="cwhen" data-v="later" class="' + (cmp.when === 'later' ? 'on' : '') + '">Schedule</button></div>' + (cmp.when === 'later' ? '<input type="datetime-local" id="dt" value="' + esc(cmp.dt) + '" aria-label="Date and time"><span class="note">' + esc(c.tz) + '</span>' : '') + '</div></div>' +
+          '<div class="actions"><button class="btn primary" data-act="submit">' + primary + '</button><button class="btn" data-act="draft">Save draft</button></div></section>' +
+          '<div id="pvwrap">' + pvHtml() + '</div></div>';
+      }
+
+      function clientCard(c) {
+        var sched = posts.filter(function (p) { return p.clientId === c.id && postState(p) === 'scheduled'; }).length;
+        var bad = c.accounts.filter(function (a) { return a.status !== 'ok'; }).length;
+        return '<button class="card ccard" data-go="client-' + c.id + '"><span class="hd">' + av(c, true) + '<span><b>' + esc(c.name) + '</b><small>' + esc(c.tz) + '</small></span></span>' +
+          '<span class="accs">' + (c.accounts.map(function (a) { return '<span class="pchip" style="--c:var(--p-' + a.p + ')"><b>' + PL[a.p].s + '</b><span class="dot ' + a.status + '"></span></span>'; }).join('') || '<span class="note">No accounts yet</span>') + '</span>' +
+          '<span class="st"><span>' + sched + ' scheduled</span><span>' + (bad ? bad + ' login' + (bad > 1 ? 's' : '') + ' to renew' : 'All logins healthy') + '</span></span></button>';
+      }
+      function clientsView() {
+        var vc = visibleClients();
+        return '<div class="page-h"><div><h1>Clients</h1><p class="sub">' + vc.length + ' ' + (vc.length === 1 ? 'client' : 'clients') + '. Each keeps its own social accounts.</p></div>' + (isAdmin() ? '<button class="btn primary" data-act="addclient">' + ic('plus', 16) + 'Add client</button>' : '') + '</div><div class="cgrid">' + vc.map(clientCard).join('') + '</div>';
+      }
+      function clientDetail(id) {
+        var c = client(id);
+        var cp = sorted(posts.filter(function (p) { return p.clientId === id; }));
+        var up = cp.filter(function (p) { var s = postState(p); return s !== 'published' && s !== 'partial' && s !== 'failed'; });
+        var past = cp.filter(function (p) { var s = postState(p); return s === 'published' || s === 'partial' || s === 'failed'; }).reverse();
+        var rows = c.accounts.map(function (a) {
+          var b = '';
+          if (canConnect() && a.status !== 'ok') b += '<button class="btn sm primary" data-act="relog" data-cid="' + c.id + '" data-p="' + a.p + '">Reconnect</button>';
+          if (isAdmin()) b += '<button class="btn sm danger" data-act="disc" data-cid="' + c.id + '" data-p="' + a.p + '">Remove</button>';
+          return '<div class="arow">' + pchip(a.p) + '<span class="s"><span class="dot ' + a.status + '"></span>' + esc(a.handle) + ' · ' + STATUS_TXT[a.status] + '</span><span class="btns">' + b + '</span></div>';
+        }).join('');
+        return '<button class="back" data-go="clients">' + ic('left', 16) + 'Clients</button>' +
+          '<div class="page-h"><div style="display:flex;gap:14px;align-items:center">' + av(c, true) + '<div><h1>' + esc(c.name) + '</h1><p class="sub">' + esc(c.tz) + ' · ' + c.accounts.length + ' accounts</p></div></div><button class="btn primary" data-go="new-' + c.id + '">' + ic('plus', 16) + 'New post for ' + esc(c.name.split(' ')[0]) + '</button></div>' +
+          '<div class="stack"><section class="card"><div class="card-h"><h2>Social accounts</h2>' + (canConnect() ? '<button class="btn sm" data-act="addacct" data-cid="' + c.id + '">' + ic('plus', 14) + 'Add account</button>' : '') + '</div>' + (rows || '<p class="empty">No accounts connected yet.</p>') + '</section>' +
+          perfCard(c) + '<section class="card"><div class="card-h"><h2>Upcoming and drafts</h2></div>' + (up.length ? up.map(postRow).join('') : '<p class="empty">Nothing scheduled for this client.</p>') + '</section>' +
+          '<section class="card"><div class="card-h"><h2>Recent posts</h2></div>' + (past.length ? past.slice(0, 6).map(postRow).join('') : '<p class="empty">No posts yet.</p>') + '</section></div>';
+      }
+      function teamView() {
+        var rows = users.map(function (u) {
+          var access;
+          if (u.role === 'Admin') access = '<span class="all">All clients</span>';
+          else access = '<div class="tgl">' + clients.filter(function (c) { return isAdmin() || u.clients.indexOf(c.id) > -1; }).map(function (c) { var on = u.clients.indexOf(c.id) > -1; return '<button class="' + (on ? 'on' : '') + '" data-act="toggleacc" data-uid="' + u.id + '" data-cid="' + c.id + '" aria-pressed="' + on + '"' + (isAdmin() ? '' : ' disabled') + '>' + esc(c.name) + '</button>'; }).join('') + '</div>';
+          return '<tr><td><div class="who-c"><span class="av" style="--h:' + (u.id * 83) % 360 + '">' + esc(u.name.charAt(0)) + '</span><div><b>' + esc(u.name) + '</b><small>' + esc(u.email) + '</small></div></div></td><td><span class="pill st-' + (u.role === 'Admin' ? 'scheduled' : u.role === 'Manager' ? 'published' : 'draft') + '">' + u.role + '</span></td><td>' + access + '</td></tr>';
+        }).join('');
+        return '<div class="page-h"><div><h1>Team</h1><p class="sub">Give each person only the clients they work on' + (isAdmin() ? '. Click a client to grant or remove access.' : '.') + '</p></div>' + (isAdmin() ? '<button class="btn primary" data-act="invite">' + ic('plus', 16) + 'Invite member</button>' : '') + '</div>' +
+          '<div class="stack"><section class="card tw"><table class="tbl"><thead><tr><th>Member</th><th>Role</th><th>Client access</th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
+          '<section class="card"><div class="card-h"><h2>What each role can do</h2></div><div class="roles"><div><b>Admin</b><span>Sees every client. Adds clients, manages team and logins.</span></div><div><b>Manager</b><span>Works on assigned clients. Connects and renews accounts.</span></div><div><b>Editor</b><span>Works on assigned clients. Creates, schedules and retries posts.</span></div></div></section></div>';
+      }
+
+      /* ---------- account stats (sample numbers, seeded so they stay stable) ---------- */
+      var statState = { range: 7, client: 'all' };
+      var PIDX = { fb: 1, ig: 2, tt: 3, yt: 4, li: 5 };
+      var hz = function (n) { n = Math.imul(n | 0, 2654435761) >>> 0; n = Math.imul(n ^ (n >>> 15), 2246822519) >>> 0; return (n >>> 0) / 4294967296; };
+      var statCache = {};
+      function statsOf(cid, p) {
+        var k = cid + p; if (statCache[k]) return statCache[k];
+        var s = cid * 97 + PIDX[p] * 13;
+        var base = { fb: 1, ig: 1.3, tt: 1.8, yt: 0.6, li: 0.35 }[p];
+        var followers = Math.round((1500 + hz(s) * 26000) * base);
+        var series = []; for (var i = 0; i < 30; i++) { series.push(Math.round(followers * (0.018 + hz(s + i * 7) * 0.05) * (0.8 + i / 75))); }
+        var o = { followers: followers, series: series, eng: +(1.2 + hz(s + 3) * 5.2).toFixed(1), posts30: Math.round(4 + hz(s + 5) * 22), grow: 0.002 + hz(s + 9) * 0.012, neg: hz(s + 11) < 0.15 };
+        statCache[k] = o; return o;
+      }
+      function rangeStats(cid, p, r) {
+        var o = statsOf(cid, p), ser = o.series.slice(30 - r);
+        var reach = ser.reduce(function (a, b) { return a + b; }, 0);
+        var d = Math.round(o.followers * o.grow * (r / 7) * (o.neg ? -1 : 1));
+        var a = acc(cid, p);
+        return { followers: o.followers, delta: d, reach: reach, eng: o.eng, posts: Math.max(1, Math.round(o.posts30 * r / 30)), ser: ser, stale: !!a && a.status === 'expired' };
+      }
+      var kfmt = function (n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : n.toLocaleString('en-US'); };
+      var dl = function (d) { return '<span class="dl ' + (d < 0 ? 'neg' : 'pos') + '">' + (d < 0 ? '−' : '+') + Math.abs(d).toLocaleString('en-US') + '</span>'; };
+      function spark(ser, w, h) {
+        w = w || 96; h = h || 28;
+        var mx = Math.max.apply(null, ser), mn = Math.min.apply(null, ser), sp = (mx - mn) || 1;
+        var pts = ser.map(function (v, i) { return (i * (w - 4) / (ser.length - 1) + 2).toFixed(1) + ',' + (h - 3 - ((v - mn) / sp) * (h - 8)).toFixed(1); });
+        var last = pts[pts.length - 1].split(',');
+        return '<svg class="spark" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="' + last[0] + '" cy="' + last[1] + '" r="2.6" fill="var(--accent)"/></svg>';
+      }
+      function rangeSeg() { return '<div class="seg sm" role="radiogroup" aria-label="Date range">' + [7, 30].map(function (r) { return '<button data-act="srange" data-v="' + r + '" class="' + (statState.range === r ? 'on' : '') + '" role="radio" aria-checked="' + (statState.range === r) + '">' + r + ' days</button>'; }).join('') + '</div>'; }
+      function platTotals() {
+        var r = statState.range, t = {};
+        visibleClients().forEach(function (c) { c.accounts.forEach(function (a) { var s = rangeStats(c.id, a.p, r); var x = t[a.p] || (t[a.p] = { f: 0, r: 0 }); x.f += s.followers; x.r += s.reach; }); });
+        return t;
+      }
+      function audienceCard() {
+        var t = platTotals(), ks = Object.keys(t);
+        if (!ks.length) return '';
+        var mx = Math.max.apply(null, ks.map(function (k) { return t[k].r; }));
+        return '<section class="card"><div class="card-h"><h2>Audience and reach</h2>' + rangeSeg() + '</div>' + ks.map(function (k) { return '<div class="bar"><div class="bl">' + pchip(k) + '<span class="note">' + kfmt(t[k].f) + ' followers</span></div><b>' + kfmt(t[k].r) + '</b><div class="bt"><i style="width:' + Math.max(4, Math.round(t[k].r / mx * 100)) + '%;background:var(--p-' + k + ')"></i></div></div>'; }).join('') + '<p class="note" style="padding:0 16px 14px">Reach over the last ' + statState.range + ' days, all clients. Sample numbers.</p></section>';
+      }
+      function perfCard(c) {
+        var r = statState.range;
+        var tiles = c.accounts.map(function (a) {
+          var s = rangeStats(c.id, a.p, r);
+          return '<div class="pt"><div class="top">' + pchip(a.p) + (s.stale ? '<span class="pill st-partial" title="Login expired, numbers may be out of date">Stale</span>' : '') + '</div><div class="fl"><div><div class="big">' + kfmt(s.followers) + '</div><span class="hd2">followers</span> ' + dl(s.delta) + '</div>' + spark(s.ser, 84, 34) + '</div><div class="kv"><span>Reach</span><b>' + kfmt(s.reach) + '</b></div><div class="kv"><span>Engagement</span><b>' + s.eng + '%</b></div><div class="kv"><span>Posts</span><b>' + s.posts + '</b></div></div>';
+        }).join('');
+        return '<section class="card"><div class="card-h"><h2>Performance</h2>' + rangeSeg() + '</div>' + (tiles ? '<div class="pgrid">' + tiles + '</div>' : '<p class="empty">Connect an account to see its stats.</p>') + '<p class="note" style="padding:0 16px 14px">Last ' + r + ' days. Sample numbers.</p></section>';
+      }
+      function analyticsView() {
+        var r = statState.range, vc = visibleClients();
+        var list = vc.filter(function (c) { return statState.client === 'all' || String(c.id) === String(statState.client); });
+        var rows = [], tf = 0, tr = 0, te = 0, tp = 0, td = 0;
+        list.forEach(function (c) { c.accounts.forEach(function (a) { var s = rangeStats(c.id, a.p, r); rows.push({ c: c, a: a, s: s }); tf += s.followers; tr += s.reach; te += s.eng; tp += s.posts; td += s.delta; }); });
+        rows.sort(function (x, y) { return y.s.reach - x.s.reach; });
+        var n = rows.length;
+        var body = rows.map(function (x) {
+          return '<tr><td><div class="who-c">' + av(x.c) + '<div><b>' + esc(x.c.name) + '</b><small>' + esc(x.a.handle) + '</small></div></div></td><td>' + pchip(x.a.p) + (x.s.stale ? ' <span class="pill st-partial" title="Login expired, numbers may be out of date">Stale</span>' : '') + '</td><td class="num">' + kfmt(x.s.followers) + '</td><td class="num">' + dl(x.s.delta) + '</td><td class="num">' + kfmt(x.s.reach) + '</td><td class="num">' + x.s.eng + '%</td><td>' + spark(x.s.ser) + '</td></tr>';
+        }).join('');
+        return '<div class="page-h"><div><h1>Analytics</h1><p class="sub">Followers, reach and engagement for every connected handle. Sample numbers.</p></div><div class="toolbar"><select id="statclient" aria-label="Filter by client"><option value="all">All clients</option>' + vc.map(function (c) { return '<option value="' + c.id + '"' + (String(statState.client) === String(c.id) ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' + rangeSeg() + '</div></div>' +
+          '<div class="kpis"><div class="kpi"><b>' + kfmt(tf) + '</b><span>Total followers ' + dl(td) + '</span></div><div class="kpi"><b>' + kfmt(tr) + '</b><span>Reach, last ' + r + ' days</span></div><div class="kpi"><b>' + (n ? (te / n).toFixed(1) : '0.0') + '%</b><span>Average engagement</span></div><div class="kpi"><b>' + tp + '</b><span>Posts, last ' + r + ' days</span></div></div>' +
+          '<div class="stack">' + (n ? '<section class="card tw"><table class="tbl"><thead><tr><th>Client</th><th>Platform</th><th class="num">Followers</th><th class="num">Change</th><th class="num">Reach</th><th class="num">Engagement</th><th>Trend</th></tr></thead><tbody>' + body + '</tbody></table></section>' : '<p class="empty">No connected accounts to show.</p>') + audienceCard() + '</div>';
+      }
+
+      /* ---------- chrome, routing ---------- */
+      var NAV = [['dashboard', 'Dashboard', 'dash'], ['calendar', 'Calendar', 'cal'], ['analytics', 'Analytics', 'chart'], ['new', 'New post', 'plus'], ['clients', 'Clients', 'brief'], ['team', 'Team', 'users']];
+      function route() { var h = location.hash.slice(1) || 'dashboard'; var m = h.match(/^([a-z]+)(?:-(\d+))?$/); return m ? { n: m[1], a: m[2] ? +m[2] : null } : { n: 'dashboard', a: null }; }
+      function viewAs() { return '<select class="viewas" aria-label="View as team member">' + users.map(function (u) { return '<option value="' + u.id + '"' + (u.id === cur.id ? ' selected' : '') + '>' + esc(u.name) + ' (' + u.role + ')</option>'; }).join('') + '</select>'; }
+      function chrome() {
+        var n = route().n; var act = n === 'client' ? 'clients' : n;
+        $('#side').innerHTML = '<div class="brand"><i>P</i>Postroom</div><nav class="nav" aria-label="Main">' + NAV.map(function (x) { return '<button data-go="' + x[0] + '" class="' + (act === x[0] ? 'on' : '') + (x[0] === 'new' ? ' cta' : '') + '">' + ic(x[2]) + x[1] + '</button>'; }).join('') + '</nav><div class="who"><label>Viewing as</label>' + viewAs() + '<small>Switch member to preview what they can see.</small></div>';
+        $('#topbar').innerHTML = '<div class="brand"><i>P</i>Postroom</div>' + viewAs();
+        $('#tabbar').innerHTML = NAV.map(function (x) { return '<button data-go="' + x[0] + '" class="' + (act === x[0] ? 'on' : '') + (x[0] === 'new' ? ' cta' : '') + '"><span class="ico">' + ic(x[2], 20) + '</span>' + x[1].replace('New post', 'Post') + '</button>'; }).join('');
+      }
+      function render() {
+        var r = route(), n = r.n, html;
+        if (n === 'client') { var c = client(r.a); if (!c || visibleClients().indexOf(c) < 0) n = 'clients'; }
+        if (n === 'new' && !cmp) cmpInit(null);
+        chrome();
+        if (n === 'dashboard') html = dashboard();
+        else if (n === 'calendar') html = calendar();
+        else if (n === 'new') html = composer();
+        else if (n === 'clients') html = clientsView();
+        else if (n === 'client') html = clientDetail(r.a);
+        else if (n === 'analytics') html = analyticsView();
+        else if (n === 'team') html = teamView();
+        else html = dashboard();
+        $('#view').innerHTML = html;
+      }
+      function onRoute() { var r = route(); if (r.n === 'new') { if (r.a) cmpInit(r.a); else if (!cmp || !visibleClients().some(function (c) { return c.id === cmp.cid; })) cmpInit(null); } render(); }
+      function go(h) { openPostId = null; renderDrawer(); window.scrollTo(0, 0); if (location.hash.slice(1) === h) onRoute(); else location.hash = h; }
+      window.addEventListener('hashchange', onRoute);
+
+      /* ---------- drawer and modals ---------- */
+      function openPost(id) { openPostId = id; renderDrawer(); }
+      function renderDrawer() {
+        var el = $('#drawer'), p = posts.find(function (x) { return x.id === openPostId; });
+        if (!p) { el.className = ''; el.innerHTML = ''; return; }
+        var c = client(p.clientId), st = postState(p);
+        var rows = p.targets.map(function (t) {
+          var a = acc(p.clientId, t.p), b = '';
+          if (t.status === 'failed') b = t.auth ? (canConnect() ? '<button class="btn sm primary" data-act="relog" data-cid="' + c.id + '" data-p="' + t.p + '">Reconnect and retry</button>' : '<span class="note">Ask a manager to reconnect</span>') : '<button class="btn sm primary" data-act="retry" data-id="' + p.id + '" data-p="' + tk(t) + '">Retry</button>';
+          return '<div class="trow">' + pchip(t.p, undefined, t.kind === 'story') + '<span class="th">' + esc(a ? a.handle : 'Not connected') + '</span>' + tpill(t.status) + (t.err ? '<p class="terr">' + esc(t.err) + '</p>' : '') + (b ? '<div style="flex-basis:100%">' + b + '</div>' : '') + '</div>';
+        }).join('');
+        var acts = '';
+        if (st === 'draft' || st === 'scheduled') acts += '<button class="btn primary" data-act="pubnow" data-id="' + p.id + '">Publish now</button>';
+        if (st !== 'publishing') acts += '<button class="btn danger" data-act="del" data-id="' + p.id + '">Delete</button>';
+        el.innerHTML = '<div class="scrim" data-act="closedrawer"></div><aside class="sheet" role="dialog" aria-label="Post details"><header><div style="display:flex;gap:10px;align-items:center;min-width:0">' + av(c) + '<div style="min-width:0"><h2>' + esc(c.name) + '</h2><span class="note">' + TYPES[p.type] + ' · by ' + esc(p.by || 'Ayesha Khan') + '</span></div></div><button class="btn sm" data-act="closedrawer" aria-label="Close">' + ic('x', 16) + '</button></header>' +
+          '<div class="meta">' + pill(st) + '<span>' + (st === 'draft' ? 'No time set' : fmtDT(p.when)) + '</span></div>' +
+          '<p class="cap">' + (esc(p.caption) || 'No caption') + '</p>' +
+          (p.media && p.media.length ? '<p class="note">Media: ' + p.media.map(esc).join(', ') + '</p>' : '') +
+          '<section><h2 style="margin-bottom:4px">Platforms</h2>' + rows + '</section><div class="row2">' + acts + '</div></aside>';
+        el.className = 'open';
+      }
+      function modal(html) { var m = $('#modal'); m.innerHTML = '<div class="scrim" data-act="closemodal"></div><div class="dlg" role="dialog" aria-modal="true">' + html + '</div>'; m.className = 'open'; var f = m.querySelector('input,select'); if (f) f.focus(); }
+      function closeModal() { var m = $('#modal'); m.className = ''; m.innerHTML = ''; }
+      function loginModal(cid, p) {
+        var c = client(cid);
+        modal('<h2>Reconnect ' + PL[p].n + '</h2><p>' + esc(c.name) + ' signs in once on ' + PL[p].n + '’s own page and approves posting. Postroom keeps a token, never the password.</p><p class="note">Prototype: this button simulates the sign-in.</p><div class="acts"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="dologin" data-cid="' + cid + '" data-p="' + p + '">Sign in with ' + PL[p].n + '</button></div>');
+      }
+      function addAcctModal(cid) {
+        var c = client(cid);
+        var free = Object.keys(PL).filter(function (p) { return !acc(cid, p); });
+        if (!free.length) { toast('All supported platforms are already connected.'); return; }
+        modal('<h2>Add account for ' + esc(c.name) + '</h2><div class="fld"><label class="lbl" for="ap">Platform</label><select id="ap">' + free.map(function (p) { return '<option value="' + p + '">' + PL[p].n + '</option>'; }).join('') + '</select></div><div class="fld"><label class="lbl" for="ah">Handle or page name</label><input type="text" id="ah" placeholder="@yourclient"></div><p class="note">The client signs in once on the platform’s page. This prototype simulates it.</p><div class="acts"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="doadd" data-cid="' + cid + '">Sign in and connect</button></div>');
+      }
+      function addClientModal() {
+        modal('<h2>Add client</h2><div class="fld"><label class="lbl" for="cn">Client name</label><input type="text" id="cn" placeholder="e.g. Karim Motors"></div><div class="fld"><label class="lbl" for="ctz">Timezone</label><select id="ctz"><option>Asia/Karachi</option><option>Asia/Dubai</option><option>Europe/London</option><option>America/New_York</option></select></div><div class="acts"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="doclient">Create client</button></div>');
+      }
+      function inviteModal() {
+        modal('<h2>Invite team member</h2><div class="fld"><label class="lbl" for="un">Name</label><input type="text" id="un"></div><div class="fld"><label class="lbl" for="ue">Email</label><input type="email" id="ue"></div><div class="fld"><label class="lbl" for="ur">Role</label><select id="ur"><option>Editor</option><option>Manager</option><option>Admin</option></select></div><p class="note">You choose which clients they can see after they join.</p><div class="acts"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="doinvite">Send invite</button></div>');
+      }
+
+      /* ---------- actions ---------- */
+      function submit(mode) {
+        var c = client(cmp.cid), sel = Array.from(cmp.sel);
+        if (!c) return toast('Choose a client first.', 'bad');
+        if (!sel.length) return toast('Pick at least one platform.', 'bad');
+        if (mode !== 'draft') {
+          var need = cmp.type === 'carousel' ? 2 : 1;
+          if (cmp.files.length < need) return toast(cmp.type === 'carousel' ? 'Add at least 2 images for a carousel.' : 'Add a ' + (cmp.type === 'video' ? 'video' : 'photo') + ' first.', 'bad');
+          if (sel.indexOf('yt') > -1 && !cmp.yt.trim()) return toast('YouTube needs a title.', 'bad');
+        }
+        var when = NOW;
+        if (mode === 'later') { when = new Date(cmp.dt); if (isNaN(when) || when <= NOW) return toast('Pick a time in the future.', 'bad'); }
+        if (mode === 'draft') { when = cmp.dt ? new Date(cmp.dt) : addDays(NOW, 1); }
+        var p = { id: nextPid++, clientId: c.id, type: cmp.type, caption: cmp.caption.trim(), yt: cmp.yt.trim(), when: when, draft: mode === 'draft', targets: sel.map(function (x) { return { p: x, status: 'queued' }; }).concat(storyList().map(function (x) { return { p: x, kind: 'story', status: 'queued' }; })), media: cmp.files.map(function (f) { return f.name; }), by: cur.name };
+        posts.push(p); cmp = null;
+        if (mode === 'now') { go('dashboard'); openPost(p.id); runTargets(p); }
+        else { toast(mode === 'draft' ? 'Draft saved.' : 'Scheduled for ' + fmtDT(when) + '.'); go('dashboard'); }
+      }
+      function addFiles(list) {
+        var arr = Array.from(list || []); if (!arr.length) return;
+        var objs = arr.map(function (f) { return { name: f.name, kind: f.type.indexOf('image') === 0 ? 'img' : 'vid', url: URL.createObjectURL(f) }; });
+        if (cmp.type === 'carousel') cmp.files = cmp.files.concat(objs).slice(0, 10); else cmp.files = [objs[0]];
+        render();
+      }
+      function afterLogin(cid, p) {
+        posts.forEach(function (x) { if (x.clientId !== cid) return; var ks = x.targets.filter(function (t) { return t.p === p && t.status === 'failed' && t.auth; }).map(tk); if (ks.length) runTargets(x, ks); });
+      }
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-act],[data-go]'); if (!t) return;
+        if (t.dataset.go) { go(t.dataset.go); return; }
+        var a = t.dataset.act, d = t.dataset;
+        switch (a) {
+          case 'open': openPost(+d.id); break;
+          case 'closedrawer': openPostId = null; renderDrawer(); break;
+          case 'closemodal': closeModal(); break;
+          case 'retry': var p = posts.find(function (x) { return x.id === +d.id; }); runTargets(p, [d.p]); toast('Retrying ' + PL[d.p.split(':')[0]].n + (d.p.indexOf(':') > -1 ? ' Story' : '') + '.'); break;
+          case 'relog': loginModal(+d.cid, d.p); break;
+          case 'dologin': var ac = acc(+d.cid, d.p); if (ac) ac.status = 'ok'; closeModal(); afterLogin(+d.cid, d.p); render(); renderDrawer(); toast(PL[d.p].n + ' reconnected.'); break;
+          case 'addacct': addAcctModal(+d.cid); break;
+          case 'doadd': var pp = $('#ap').value, h = $('#ah').value.trim() || '@' + client(+d.cid).name.toLowerCase().replace(/[^a-z0-9]/g, ''); client(+d.cid).accounts.push(A(pp, h)); closeModal(); render(); toast(PL[pp].n + ' connected.'); break;
+          case 'disc': var cc = client(+d.cid); cc.accounts = cc.accounts.filter(function (x) { return x.p !== d.p; }); render(); toast(PL[d.p].n + ' removed from ' + cc.name + '.'); break;
+          case 'addclient': addClientModal(); break;
+          case 'doclient': var nm = $('#cn').value.trim(); if (!nm) { toast('Enter a client name.', 'bad'); break; } var nc = { id: nextCid++, name: nm, tz: $('#ctz').value, accounts: [] }; nc.hue = (nc.id * 47 + 20) % 360; clients.push(nc); closeModal(); go('client-' + nc.id); toast(nm + ' added. Connect their accounts next.'); break;
+          case 'invite': inviteModal(); break;
+          case 'doinvite': var un = $('#un').value.trim(), ue = $('#ue').value.trim(); if (!un || !ue) { toast('Enter a name and email.', 'bad'); break; } users.push({ id: nextUid++, name: un, email: ue, role: $('#ur').value, clients: [] }); closeModal(); render(); toast('Invite sent to ' + ue + '.'); break;
+          case 'toggleacc': var u = users.find(function (x) { return x.id === +d.uid; }); var i = u.clients.indexOf(+d.cid); if (i > -1) u.clients.splice(i, 1); else u.clients.push(+d.cid); render(); break;
+          case 'calprev': calState.m--; if (calState.m < 0) { calState.m = 11; calState.y--; } render(); break;
+          case 'calnext': calState.m++; if (calState.m > 11) { calState.m = 0; calState.y++; } render(); break;
+          case 'calday': calState.day = d.day; render(); break;
+          case 'srange': statState.range = +d.v; render(); break;
+          case 'ctype': cmp.type = d.v; cmp.files = []; cmpDefaults(); render(); break;
+          case 'tplat': if (cmp.sel.has(d.p)) { cmp.sel.delete(d.p); cmp.story.delete(d.p); } else { cmp.sel.add(d.p); if (PL[d.p].story) cmp.story.add(d.p); } render(); break;
+          case 'tstory': if (cmp.story.has(d.p)) cmp.story.delete(d.p); else cmp.story.add(d.p); render(); break;
+          case 'cwhen': cmp.when = d.v; render(); break;
+          case 'rmfile': cmp.files.splice(+d.i, 1); render(); break;
+          case 'submit': submit(cmp.when === 'now' ? 'now' : 'later'); break;
+          case 'draft': submit('draft'); break;
+          case 'pubnow': var q = posts.find(function (x) { return x.id === +d.id; }); q.draft = false; q.when = NOW; q.targets.forEach(function (x) { x.status = 'queued'; }); runTargets(q); break;
+          case 'del': posts = posts.filter(function (x) { return x.id !== +d.id; }); openPostId = null; renderDrawer(); render(); toast('Post deleted.'); break;
+        }
+      });
+      document.addEventListener('input', function (e) {
+        var id = e.target.id;
+        if (id === 'cap') { cmp.caption = e.target.value; $('#capc').textContent = cmp.caption.length; var pc = $('#pvcap'); pc.textContent = cmp.caption || 'Your caption appears here.'; pc.className = 'pv-cap' + (cmp.caption ? '' : ' ph'); }
+        else if (id === 'yttitle') cmp.yt = e.target.value;
+        else if (id === 'dt') cmp.dt = e.target.value;
+      });
+      document.addEventListener('change', function (e) {
+        var t = e.target, id = t.id;
+        if (id === 'calfilter') { calState.client = t.value; render(); }
+        else if (id === 'statclient') { statState.client = t.value; render(); }
+        else if (id === 'cclient') { cmp.cid = +t.value; cmp.files = []; cmpDefaults(); render(); }
+        else if (id === 'files') { addFiles(t.files); }
+        else if (t.classList.contains('viewas')) { cur = users.find(function (u) { return u.id === +t.value; }); if (cmp && !visibleClients().some(function (c) { return c.id === cmp.cid; })) cmp = null; openPostId = null; renderDrawer(); var r = route(); if (r.n === 'client' && !visibleClients().some(function (c) { return c.id === r.a; })) go('dashboard'); else render(); toast('Now viewing as ' + cur.name + '.'); }
+      });
+      document.addEventListener('dragover', function (e) { var d = e.target.closest('#drop'); if (d) { e.preventDefault(); d.classList.add('over'); } });
+      document.addEventListener('dragleave', function (e) { var d = e.target.closest('#drop'); if (d) d.classList.remove('over'); });
+      document.addEventListener('drop', function (e) { var d = e.target.closest('#drop'); if (d) { e.preventDefault(); addFiles(e.dataTransfer.files); } });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeModal(); if (openPostId) { openPostId = null; renderDrawer(); } } });
+
+      onRoute();
+    })();
+  </script>
+
+</body>
+
+</html>

@@ -1,0 +1,596 @@
+// Postroom database schema
+// PostgreSQL is the source of truth. All timestamps are stored in UTC (timestamptz).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum WorkspaceRole {
+  ADMIN
+  MANAGER
+  EDITOR
+}
+
+enum SocialProvider {
+  FACEBOOK
+  INSTAGRAM
+  TIKTOK
+  YOUTUBE
+  LINKEDIN
+}
+
+enum DestinationType {
+  FEED
+  STORY
+  SHORT
+  REEL
+}
+
+enum ConnectionStatus {
+  CONNECTED
+  EXPIRING
+  EXPIRED
+  REVOKED
+  ERROR
+}
+
+enum PostType {
+  VIDEO
+  PHOTO
+  CAROUSEL
+}
+
+enum PostStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHING
+  PUBLISHED
+  PARTIAL
+  FAILED
+  CANCELLED
+}
+
+enum TargetStatus {
+  QUEUED
+  UPLOADING
+  PROCESSING
+  PUBLISHED
+  FAILED
+  CANCELLED
+  NEEDS_RECONCILIATION
+  AWAITING_USER_ACTION
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+enum MediaStatus {
+  PENDING
+  UPLOADED
+  PROCESSED
+  FAILED
+}
+
+enum OutboxStatus {
+  PENDING
+  DISPATCHED
+  FAILED
+}
+
+enum AttemptOutcome {
+  STARTED
+  SUCCEEDED
+  FAILED
+  UNKNOWN
+}
+
+enum ErrorCategory {
+  AUTH
+  PERMISSION
+  VALIDATION
+  RATE_LIMIT
+  PROVIDER_ERROR
+  NETWORK
+  UNKNOWN
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum ConnectionRequestStatus {
+  PENDING
+  REDEEMED
+  REVOKED
+  EXPIRED
+}
+
+enum NotificationType {
+  PUBLISH_FAILED
+  PUBLISH_PARTIAL
+  TOKEN_EXPIRING
+  TOKEN_EXPIRED
+  ACCOUNT_DISCONNECTED
+  POST_PUBLISHED
+  INVITATION
+  SYSTEM
+}
+
+// ---------------------------------------------------------------------------
+// Identity, sessions, tenancy
+// ---------------------------------------------------------------------------
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique
+  name            String
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  sessions         Session[]
+  workspaceMembers WorkspaceMember[]
+  invitationsSent  Invitation[]        @relation("InvitedBy")
+  posts            Post[]
+  mediaAssets      MediaAsset[]
+  auditLogs        AuditLog[]
+  notifications    Notification[]
+  oauthStates      OauthState[]
+  connectionRequests ConnectionRequest[]
+  socialAccounts   SocialAccount[]
+  emailTokens      EmailVerificationToken[]
+  resetTokens      PasswordResetToken[]
+}
+
+model Session {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  csrfTokenHash String
+  userAgent    String?
+  ipHash       String?
+  expiresAt    DateTime
+  lastUsedAt   DateTime  @default(now())
+  rotatedFrom  String?   @db.Uuid
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Workspace {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  timezone  String   @default("Asia/Karachi")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members             WorkspaceMember[]
+  clients             Client[]
+  invitations         Invitation[]
+  socialAccounts      SocialAccount[]
+  mediaAssets         MediaAsset[]
+  posts               Post[]
+  notifications       Notification[]
+  auditLogs           AuditLog[]
+  oauthStates         OauthState[]
+  connectionRequests  ConnectionRequest[]
+}
+
+model WorkspaceMember {
+  id          String        @id @default(uuid()) @db.Uuid
+  workspaceId String        @db.Uuid
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String        @db.Uuid
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        WorkspaceRole
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  clientMembers ClientMember[]
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Client {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  timezone    String    @default("Asia/Karachi")
+  hue         Int       @default(210)
+  archivedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  members            ClientMember[]
+  socialAccounts     SocialAccount[]
+  posts              Post[]
+  mediaAssets        MediaAsset[]
+  connectionRequests ConnectionRequest[]
+  oauthStates        OauthState[]
+
+  @@index([workspaceId, archivedAt])
+  @@unique([workspaceId, name])
+}
+
+model ClientMember {
+  id              String          @id @default(uuid()) @db.Uuid
+  clientId        String          @db.Uuid
+  client          Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  workspaceMemberId String        @db.Uuid
+  workspaceMember WorkspaceMember @relation(fields: [workspaceMemberId], references: [id], onDelete: Cascade)
+  createdAt       DateTime        @default(now())
+
+  @@unique([clientId, workspaceMemberId])
+  @@index([workspaceMemberId])
+}
+
+model Invitation {
+  id          String           @id @default(uuid()) @db.Uuid
+  workspaceId String           @db.Uuid
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email       String
+  role        WorkspaceRole
+  clientIds   String[]         @db.Uuid
+  tokenHash   String           @unique
+  status      InvitationStatus @default(PENDING)
+  invitedById String           @db.Uuid
+  invitedBy   User             @relation("InvitedBy", fields: [invitedById], references: [id])
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@index([workspaceId, status])
+  @@index([email])
+}
+
+// ---------------------------------------------------------------------------
+// Social accounts and OAuth
+// ---------------------------------------------------------------------------
+
+model SocialAccount {
+  id                String           @id @default(uuid()) @db.Uuid
+  workspaceId       String           @db.Uuid
+  workspace         Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  clientId          String           @db.Uuid
+  client            Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  provider          SocialProvider
+  externalAccountId String
+  accountName       String
+  accountType       String           @default("unknown")
+  avatarUrl         String?
+  status            ConnectionStatus @default(CONNECTED)
+  connectedById     String?          @db.Uuid
+  connectedBy       User?            @relation(fields: [connectedById], references: [id], onDelete: SetNull)
+  lastVerifiedAt    DateTime?
+  tokenExpiresAt    DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  credential        OauthCredential?
+  postTargets       PostTarget[]
+  accountMetrics    AccountMetric[]
+
+  @@unique([clientId, provider, externalAccountId])
+  @@index([workspaceId, clientId])
+  @@index([status])
+}
+
+model OauthCredential {
+  id                  String        @id @default(uuid()) @db.Uuid
+  socialAccountId     String        @unique @db.Uuid
+  socialAccount       SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  provider            SocialProvider
+  accessTokenEnc      String
+  accessTokenIv       String
+  accessTokenTag      String
+  refreshTokenEnc     String?
+  refreshTokenIv      String?
+  refreshTokenTag     String?
+  keyVersion          Int           @default(1)
+  tokenType           String        @default("Bearer")
+  scopes              String[]
+  expiresAt           DateTime?
+  lastRefreshedAt     DateTime?
+  refreshLockedUntil  DateTime?
+  revokedAt           DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+}
+
+model OauthState {
+  id                  String          @id @default(uuid()) @db.Uuid
+  stateHash           String          @unique
+  provider            SocialProvider
+  workspaceId         String          @db.Uuid
+  workspace           Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  clientId            String?         @db.Uuid
+  client              Client?         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  initiatorUserId     String          @db.Uuid
+  initiator           User            @relation(fields: [initiatorUserId], references: [id], onDelete: Cascade)
+  connectionRequestId String?         @db.Uuid
+  codeVerifierEnc     String?
+  codeVerifierIv      String?
+  codeVerifierTag     String?
+  returnPath          String?
+  expiresAt           DateTime
+  consumedAt          DateTime?
+  createdAt           DateTime        @default(now())
+
+  @@index([expiresAt])
+}
+
+model ConnectionRequest {
+  id               String                  @id @default(uuid()) @db.Uuid
+  workspaceId      String                  @db.Uuid
+  workspace        Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  clientId         String                  @db.Uuid
+  client           Client                  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  provider         SocialProvider
+  tokenHash        String                  @unique
+  status           ConnectionRequestStatus @default(PENDING)
+  createdById      String                  @db.Uuid
+  createdBy        User                    @relation(fields: [createdById], references: [id])
+  expiresAt        DateTime
+  redeemedAt       DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime                @default(now())
+
+  @@index([workspaceId, clientId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Media
+// ---------------------------------------------------------------------------
+
+model MediaAsset {
+  id               String      @id @default(uuid()) @db.Uuid
+  workspaceId      String      @db.Uuid
+  workspace        Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  clientId         String      @db.Uuid
+  client           Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  uploadedById     String      @db.Uuid
+  uploadedBy       User        @relation(fields: [uploadedById], references: [id])
+  storageKey       String      @unique
+  originalFilename String
+  mimeType         String
+  kind             MediaKind
+  sizeBytes        BigInt
+  width            Int?
+  height           Int?
+  durationSeconds  Float?
+  checksum         String?
+  status           MediaStatus @default(PENDING)
+  createdAt        DateTime    @default(now())
+  deletedAt        DateTime?
+
+  postMedia PostMedia[]
+
+  @@index([workspaceId, clientId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Posts and publishing
+// ---------------------------------------------------------------------------
+
+model Post {
+  id              String     @id @default(uuid()) @db.Uuid
+  workspaceId     String     @db.Uuid
+  workspace       Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  clientId        String     @db.Uuid
+  client          Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  authorId        String     @db.Uuid
+  author          User       @relation(fields: [authorId], references: [id])
+  type            PostType
+  caption         String     @default("")
+  status          PostStatus @default(DRAFT)
+  scheduledAt     DateTime?
+  timezone        String     @default("Asia/Karachi")
+  contentRevision Int        @default(1)
+  providerSettings Json      @default("{}")
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  publishedAt     DateTime?
+  cancelledAt     DateTime?
+
+  media   PostMedia[]
+  targets PostTarget[]
+
+  @@index([workspaceId, clientId, status])
+  @@index([workspaceId, scheduledAt])
+}
+
+model PostMedia {
+  id           String     @id @default(uuid()) @db.Uuid
+  postId       String     @db.Uuid
+  post         Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  mediaAssetId String     @db.Uuid
+  mediaAsset   MediaAsset @relation(fields: [mediaAssetId], references: [id])
+  position     Int
+
+  @@unique([postId, position])
+  @@index([mediaAssetId])
+}
+
+model PostTarget {
+  id                String          @id @default(uuid()) @db.Uuid
+  postId            String          @db.Uuid
+  post              Post            @relation(fields: [postId], references: [id], onDelete: Cascade)
+  socialAccountId   String          @db.Uuid
+  socialAccount     SocialAccount   @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  provider          SocialProvider
+  destination       DestinationType @default(FEED)
+  status            TargetStatus    @default(QUEUED)
+  contentRevision   Int
+  providerPostId    String?
+  providerUploadId  String?
+  providerContainerId String?
+  attempts          Int             @default(0)
+  maxAttempts       Int             @default(5)
+  lastError         String?
+  lastErrorCategory ErrorCategory?
+  nextAttemptAt     DateTime?
+  leaseOwner        String?
+  leaseExpiresAt    DateTime?
+  publishedAt       DateTime?
+  cancelledAt       DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  attemptsLog     PublishAttempt[]
+  postMetrics     PostMetric[]
+
+  @@unique([postId, socialAccountId, destination])
+  @@index([status, nextAttemptAt])
+  @@index([leaseExpiresAt])
+}
+
+model PublishAttempt {
+  id                String        @id @default(uuid()) @db.Uuid
+  postTargetId      String        @db.Uuid
+  postTarget        PostTarget    @relation(fields: [postTargetId], references: [id], onDelete: Cascade)
+  attemptNumber     Int
+  outcome           AttemptOutcome
+  errorCategory     ErrorCategory?
+  errorMessage      String?
+  providerRequestId String?
+  startedAt         DateTime      @default(now())
+  finishedAt        DateTime?
+  latencyMs         Int?
+
+  @@index([postTargetId, attemptNumber])
+}
+
+model OutboxEvent {
+  id            String      @id @default(uuid()) @db.Uuid
+  type          String
+  aggregateType String
+  aggregateId   String      @db.Uuid
+  payload       Json        @default("{}")
+  status        OutboxStatus @default(PENDING)
+  availableAt   DateTime    @default(now())
+  dispatchedAt  DateTime?
+  attempts      Int         @default(0)
+  lastError     String?
+  createdAt     DateTime    @default(now())
+
+  @@index([status, availableAt])
+}
+
+// ---------------------------------------------------------------------------
+// Analytics
+// ---------------------------------------------------------------------------
+
+model AccountMetric {
+  id              String        @id @default(uuid()) @db.Uuid
+  socialAccountId String        @db.Uuid
+  socialAccount   SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  metricName      String
+  value           BigInt?
+  periodStart     DateTime
+  periodEnd       DateTime
+  measuredAt      DateTime
+  source          String
+  createdAt       DateTime      @default(now())
+
+  @@unique([socialAccountId, metricName, periodStart, periodEnd])
+  @@index([socialAccountId, periodEnd])
+}
+
+model PostMetric {
+  id           String     @id @default(uuid()) @db.Uuid
+  postTargetId String     @db.Uuid
+  postTarget   PostTarget @relation(fields: [postTargetId], references: [id], onDelete: Cascade)
+  metricName   String
+  value        BigInt?
+  measuredAt   DateTime
+  source       String
+  createdAt    DateTime   @default(now())
+
+  @@unique([postTargetId, metricName, measuredAt])
+  @@index([postTargetId])
+}
+
+// ---------------------------------------------------------------------------
+// Notifications and audit
+// ---------------------------------------------------------------------------
+
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  workspaceId String           @db.Uuid
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String?          @db.Uuid
+  user        User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        NotificationType
+  title       String
+  body        String
+  data        Json             @default("{}")
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@index([userId, readAt])
+  @@index([workspaceId])
+}
+
+model AuditLog {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String?   @db.Uuid
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  actorUserId String?   @db.Uuid
+  actor       User?     @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  action      String
+  objectType  String
+  objectId    String?
+  ipHash      String?
+  metadata    Json      @default("{}")
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([actorUserId])
+}
