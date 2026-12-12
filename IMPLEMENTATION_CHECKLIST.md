@@ -47,6 +47,10 @@ verification), BLOCKED (needs credentials/approval/infrastructure outside the re
 - [x] DONE – Adapter contract + registry; missing credentials fail safely.
 - [x] DONE – Facebook Pages, Instagram professional, TikTok, YouTube and LinkedIn adapters.
 - [x] DONE – Token encryption, locked refresh, revocation, reconnect.
+- [x] DONE – YouTube periodic token health uses provider checks + atomic refresh;
+      transient failures preserve connections, omitted refresh tokens are retained,
+      `uploadStatus=processed` gates publishing, HTTP 401 retries once after refresh,
+      reconnect preserves refresh credentials, + multiple YouTube channels per client.
 - [x] DONE – Secure client connection links (hashed one-time tokens, expiry, revoke).
 - [x] DONE – Complete current provider setup guide with exact callbacks, scopes,
       environment, account types, restrictions, review and testing:

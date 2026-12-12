@@ -199,8 +199,9 @@ export class OauthService {
             externalAccountId: externalId,
           },
         },
+        include: { credential: true },
       });
-      if (!existing) {
+      if (!existing && context.provider !== 'YOUTUBE') {
         const active = await prisma.socialAccount.count({
           where: { clientId: context.clientId, provider: context.provider, status: { not: 'REVOKED' } },
         });
@@ -212,7 +213,27 @@ export class OauthService {
       }
 
       const access = crypto.encrypt(accountTokens.accessToken);
-      const refresh = accountTokens.refreshToken ? crypto.encrypt(accountTokens.refreshToken) : null;
+      let refresh = accountTokens.refreshToken ? crypto.encrypt(accountTokens.refreshToken) : null;
+
+      // Google (and some other providers) omit refresh_token on re-auth when an
+      // existing grant remains valid. Keep + re-encrypt the old refresh token
+      // under the current key instead of replacing it with NULL. A shared
+      // keyVersion applies to both access + refresh fields in this schema.
+      const existingRefresh = existing?.credential;
+      if (
+        !refresh &&
+        existingRefresh?.refreshTokenEnc &&
+        existingRefresh.refreshTokenIv &&
+        existingRefresh.refreshTokenTag
+      ) {
+        const preserved = crypto.decrypt({
+          ciphertext: existingRefresh.refreshTokenEnc,
+          iv: existingRefresh.refreshTokenIv,
+          tag: existingRefresh.refreshTokenTag,
+          keyVersion: existingRefresh.keyVersion,
+        });
+        refresh = crypto.encrypt(preserved);
+      }
 
       const account = await prisma.socialAccount.upsert({
         where: {

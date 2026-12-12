@@ -85,7 +85,7 @@ has Postroom open.
    for a 10-minute selection window (never in the URL or browser).
 6. The user (or client link holder) confirms which discovered account(s) to
    connect. The API resolves account-level tokens (e.g. Facebook Page token),
-   validates them, enforces one active account per provider per client, and stores
+   validates them, enforces one active account per provider per client except multiple YouTube channels per client, and stores
    `SocialAccount` + encrypted `OauthCredential`.
 7. Reconnect repeats the flow; refresh happens in the worker under a database lock.
 

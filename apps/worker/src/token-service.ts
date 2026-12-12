@@ -1,6 +1,6 @@
 import type { OauthCredential, SocialAccount } from '@postroom/database';
 import { getPrisma } from '@postroom/database';
-import { createAdapter } from '@postroom/integrations';
+import { createAdapter, ProviderError } from '@postroom/integrations';
 import { decryptCredential, encryptTokens, DecryptedTokens } from './tokens';
 import { logger } from './logger';
 
@@ -11,19 +11,25 @@ import { logger } from './logger';
  */
 export async function freshTokens(
   account: SocialAccount & { credential: OauthCredential | null },
+  options: { forceRefresh?: boolean } = {},
 ): Promise<DecryptedTokens> {
   if (!account.credential || account.credential.revokedAt) {
     throw new Error('This account is not connected.');
   }
   const cred = account.credential;
   const tokens = decryptCredential(cred);
-  const expiring = cred.expiresAt && cred.expiresAt.getTime() < Date.now() + 5 * 60 * 1000;
-  if (!expiring) return tokens;
+  const expired = Boolean(cred.expiresAt && cred.expiresAt.getTime() <= Date.now());
+  const expiring = Boolean(cred.expiresAt && cred.expiresAt.getTime() < Date.now() + 5 * 60 * 1000);
+  if (!expiring && !options.forceRefresh) return tokens;
 
   const adapter = createAdapter(account.provider as any, process.env);
   if (!adapter.refresh || !tokens.refreshToken) {
-    if (cred.expiresAt && cred.expiresAt.getTime() <= Date.now()) {
-      throw new Error('The access token expired and cannot be refreshed. Reconnect the account.');
+    if (expired || options.forceRefresh) {
+      throw new ProviderError(
+        'The access token cannot be refreshed without a valid refresh token. Reconnect the account.',
+        'AUTH',
+        false,
+      );
     }
     return tokens;
   }
@@ -37,7 +43,9 @@ export async function freshTokens(
       AND ("refreshLockedUntil" IS NULL OR "refreshLockedUntil" < now())
   `;
   if (locked !== 1) {
-    throw new Error('Token refresh is in progress in another worker. Will retry.');
+    // Another worker is refreshing. A later retry can safely re-read the
+    // atomically persisted credentials; never clear the other worker's lock.
+    throw new ProviderError('Token refresh is in progress in another worker. Will retry.', 'RATE_LIMIT', true, 429);
   }
   try {
     const refreshed = await adapter.refresh(tokens);
@@ -59,8 +67,9 @@ export async function freshTokens(
       where: { socialAccountId: account.id },
       data: { refreshLockedUntil: null },
     });
-    const message = (err as Error).message;
-    if (/invalid_grant|expired|revoked|reconnect/i.test(message)) {
+    const message = err instanceof Error ? err.message : String(err);
+    const pe = err instanceof ProviderError ? err : null;
+    if (pe?.category === 'AUTH' || /invalid_grant|unauthorized_client|invalid_client|revoked/i.test(message)) {
       await prisma.$transaction([
         prisma.oauthCredential.update({ where: { socialAccountId: account.id }, data: { revokedAt: new Date() } }),
         prisma.socialAccount.update({ where: { id: account.id }, data: { status: 'EXPIRED' } }),

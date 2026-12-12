@@ -137,7 +137,7 @@ export class PostsService {
       });
       if (!account) throw new BadRequestError('One of the selected accounts does not belong to this client.');
       if (account.status === 'REVOKED') throw new BadRequestError(`${account.accountName} is disconnected. Reconnect it first.`);
-      if (opts.strict && account.status !== 'CONNECTED') {
+      if (opts.strict && !['CONNECTED', 'EXPIRING'].includes(account.status)) {
         throw new BadRequestError(`${account.accountName} needs to be reconnected before publishing.`);
       }
       const caps = PLATFORM_CAPABILITIES[account.provider as Provider];

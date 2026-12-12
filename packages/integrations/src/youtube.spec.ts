@@ -93,6 +93,17 @@ describe('YouTube OAuth + publishing', () => {
     expect(body.get('grant_type')).toBe('authorization_code');
   });
 
+  it('interprets Google expires_in as seconds + returns a JavaScript millisecond Date for persistence', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: 'test-access', expires_in: 3600, scope: REQUIRED_SCOPES.join(' ') }));
+    const before = Date.now();
+    const tokens = await adapter().exchangeCode('authorization-code');
+    const after = Date.now();
+    expect(tokens.expiresAt).toBeInstanceOf(Date);
+    expect(tokens.expiresAt?.getTime()).toBeGreaterThanOrEqual(before + 3600 * 1000);
+    expect(tokens.expiresAt?.getTime()).toBeLessThanOrEqual(after + 3600 * 1000);
+    expect(tokens.expiresAt?.getTime()).not.toBe(before + 3600); // not Unix seconds / raw milliseconds
+  });
+
   it('refreshes access tokens without requiring re-consent while preserving the existing refresh token', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: 'new-access-token', expires_in: 3600 }));
     const refreshed = await adapter().refresh?.({

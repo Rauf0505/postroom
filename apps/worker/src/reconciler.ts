@@ -1,6 +1,14 @@
 import { Prisma, getPrisma } from '@postroom/database';
+import { ProviderError } from '@postroom/integrations';
 import { env } from './env';
 import { logger } from './logger';
+import { freshTokens } from './token-service';
+
+function reauthorizationRequired(err: unknown): boolean {
+  if (err instanceof ProviderError && err.category === 'AUTH') return true;
+  const message = err instanceof Error ? err.message : String(err);
+  return /invalid_grant|unauthorized_client|invalid_client|revoked|reconnect|cannot be refreshed/i.test(message);
+}
 
 /**
  * Repairs state that can drift during crashes/outages:
@@ -138,29 +146,55 @@ export class Reconciler {
   }
 
   private async refreshTokenHealth(): Promise<void> {
-    const soon = new Date(Date.now() + 7 * 24 * 3600 * 1000);
     const accounts = await this.prisma.socialAccount.findMany({
-      where: { status: { in: ['CONNECTED', 'EXPIRING', 'EXPIRED'] }, tokenExpiresAt: { not: null, lt: soon } },
-      include: { client: { select: { name: true } } },
+      where: {
+        status: { in: ['CONNECTED', 'EXPIRING', 'EXPIRED'] },
+        credential: { revokedAt: null },
+      },
+      include: { credential: true },
       take: 500,
     });
     for (const account of accounts) {
-      const expired = account.tokenExpiresAt! < new Date();
-      const desired = expired ? 'EXPIRED' : 'EXPIRING';
-      if (account.status === desired) continue;
-      const updated = await this.prisma.socialAccount.updateMany({
-        where: { id: account.id, status: account.status },
-        data: { status: desired },
-      });
-      if (updated.count) {
-        await this.prisma.notification.create({
-          data: {
-            workspaceId: account.workspaceId,
-            type: expired ? 'TOKEN_EXPIRED' : 'TOKEN_EXPIRING',
-            title: expired ? `${account.provider} login expired` : `${account.provider} login expires soon`,
-            body: `${account.accountName} (${account.client.name}) ${expired ? 'must be reconnected' : 'should be reconnected'} in Postroom.`,
-          },
+      if (!account.credential) continue;
+      const previousStatus = account.status;
+      try {
+        // freshTokens checks the real stored expiresAt, refreshes within its
+        // safety window under a DB lock, preserves refresh tokens, and persists
+        // rotated credentials atomically. Access-token expiry alone must not
+        // mark a YouTube (or any other provider) login disconnected.
+        await freshTokens(account);
+        if (previousStatus !== 'CONNECTED') {
+          await this.prisma.socialAccount.updateMany({
+            where: { id: account.id, status: previousStatus },
+            data: { status: 'CONNECTED' },
+          });
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        const safeMessage = message.replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1[redacted]').slice(0, 500);
+        logger.warn({ accountId: account.id, provider: account.provider, err: safeMessage }, 'token health check failed; connection state preserved');
+
+        // Transient network, timeout, rate-limit, analytics, permission and
+        // provider errors do not revoke a login. Only genuine reauthentication
+        // requirements move CONNECTED/EXPIRING -> EXPIRED. freshTokens itself
+        // records invalid_grant/revoked token revocation. Explicit REVOKED is
+        // only set by disconnect and is never queried or overwritten here.
+        if (!reauthorizationRequired(err)) continue;
+        if (previousStatus === 'EXPIRED') continue;
+        const updated = await this.prisma.socialAccount.updateMany({
+          where: { id: account.id, status: previousStatus },
+          data: { status: 'EXPIRED' },
         });
+        if (updated.count) {
+          await this.prisma.notification.create({
+            data: {
+              workspaceId: account.workspaceId,
+              type: 'TOKEN_EXPIRED',
+              title: `${account.provider} login expired`,
+              body: `${account.accountName} must be reconnected in Postroom.`.slice(0, 500),
+            },
+          });
+        }
       }
     }
   }

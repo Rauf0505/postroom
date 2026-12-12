@@ -1,5 +1,5 @@
 import { Prisma, getPrisma } from '@postroom/database';
-import { createAdapter, ProviderError, PublishInput } from '@postroom/integrations';
+import { createAdapter, ProviderError, PublishInput, PublishResult } from '@postroom/integrations';
 import { derivePostStatus } from '@postroom/shared';
 import { logger } from './logger';
 import { freshTokens } from './token-service';
@@ -138,10 +138,25 @@ export class PublishProcessor {
         providerPostId: fresh.providerPostId ?? undefined,
       };
 
-      const result =
-        mode === 'check' && adapter.checkPublishStatus
-          ? await adapter.checkPublishStatus(input)
-          : await adapter.publish(input);
+      const executeWithToken = async (accessToken: string): Promise<PublishResult> => {
+        const currentInput = { ...input, accessToken };
+        return mode === 'check' && adapter.checkPublishStatus
+          ? await adapter.checkPublishStatus(currentInput)
+          : await adapter.publish(currentInput);
+      };
+
+      let result: PublishResult;
+      try {
+        result = await executeWithToken(tokens.accessToken);
+      } catch (err) {
+        const pe = err instanceof ProviderError ? err : null;
+        // HTTP 401 means the provider rejected this access token. Refresh once
+        // under the shared DB lock + retry the original provider request once;
+        // never retry permission, validation, rate-limit, or ambiguous errors.
+        if (pe?.category !== 'AUTH' || !adapter.refresh || !tokens.refreshToken) throw err;
+        const refreshed = await freshTokens(fresh.socialAccount, { forceRefresh: true });
+        result = await executeWithToken(refreshed.accessToken);
+      }
 
       if (result.outcome === 'PUBLISHED') {
         await this.prisma.postTarget.update({

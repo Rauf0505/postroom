@@ -84,7 +84,7 @@ export function ConnectSelectPage() {
       ) : data ? (
         <>
           <div>
-            <h1 style={{ fontSize: 22 }}>Choose the account for {data.clientName}</h1>
+            <h1 style={{ fontSize: 22 }}>Choose accounts for {data.clientName}</h1>
             <p className="sub">These accounts were returned by {data.provider}. Nothing is connected until you confirm.</p>
           </div>
           {!session ? <p className="banner warn">Your session expired. Sign in again before connecting, or the server will reject the selection.</p> : null}

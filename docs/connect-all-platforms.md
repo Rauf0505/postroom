@@ -42,9 +42,10 @@ provider app registration you intend to deploy publicly.
 2. Sign in as **Admin** or **Manager**. Only those roles connect/renew accounts.
    **Editor** cannot connect accounts.
 3. Create/open a **client**. Clients keep separate social accounts.
-4. Currently Postroom allows **one active account per provider per client**.
-   Use separate clients for separate Facebook Pages, Instagram accounts, TikTok
-   accounts, YouTube channels or LinkedIn identities on that client.
+4. **YouTube** permits multiple eligible channels per provider/client. Other
+   providers currently allow **one active account per provider per client**.
+   Use separate clients for separate non-YouTube Pages, Instagram accounts,
+   TikTok accounts or LinkedIn identities on that client.
 5. Keep secrets in Vercel **server environment variables**, worker host secrets,
    or a secret manager. Never expose provider private keys, access tokens,
    refresh tokens, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `DATABASE_URL`, or
