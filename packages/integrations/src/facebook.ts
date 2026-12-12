@@ -39,7 +39,7 @@ export class FacebookAdapter implements ProviderAdapter {
   constructor(private readonly creds: ProviderCredentials) {}
 
   private get version(): string {
-    return this.creds.apiVersion || 'v23.0';
+    return this.creds.apiVersion || 'v26.0';
   }
 
   private graph(path: string): string {

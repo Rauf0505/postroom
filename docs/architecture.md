@@ -67,7 +67,10 @@ has Postroom open.
   in a readable `pr_csrf` cookie. Unsafe requests must send `x-csrf-token` matching
   the cookie **and** the session hash. Login/register are rate-limited; the API
   never trusts client-supplied roles or tenant IDs.
-- Invitations and password resets use single-use hashed tokens with expiry.
+- Invitations use single-use hashed tokens with expiry. Email verification and
+  password reset use 6-digit one-time codes: only the SHA-256 hash is stored,
+  codes expire after 10 minutes, lock after 5 failed attempts, are single-use,
+  and are rate-limited per IP/email. Legacy link tokens are still accepted.
 
 ## Social OAuth
 

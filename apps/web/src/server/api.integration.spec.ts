@@ -16,6 +16,8 @@ import { POST as targetRetry } from '../../app/api/v1/targets/[id]/retry/route';
 import { GET as invitePreview } from '../../app/api/v1/team/invitations/preview/route';
 import { POST as inviteAccept } from '../../app/api/v1/team/invitations/accept/route';
 import { POST as resetPassword } from '../../app/api/v1/auth/reset-password/route';
+import { POST as verifyEmailRoute } from '../../app/api/v1/auth/verify-email/route';
+import { POST as forgotPasswordRoute } from '../../app/api/v1/auth/forgot-password/route';
 
 type Handler = (req: Request, ctx?: any) => Promise<Response>;
 
@@ -78,7 +80,7 @@ describe('Postroom API on Next.js route handlers (integration)', () => {
     await prisma.$executeRawUnsafe(`
       TRUNCATE TABLE "AuditLog","Notification","PostMetric","PublishAttempt","PostTarget","PostMedia","Post",
       "MediaAsset","OauthCredential","SocialAccount","ConnectionRequest","OauthState","Invitation",
-      "ClientMember","WorkspaceMember","Session","EmailVerificationToken","PasswordResetToken",
+      "ClientMember","WorkspaceMember","Session","EmailVerificationToken","PasswordResetToken","OneTimeCode",
       "Client","Workspace","User","OutboxEvent","AccountMetric" CASCADE
     `);
   });
@@ -323,5 +325,83 @@ describe('Postroom API on Next.js route handlers (integration)', () => {
       body: JSON.stringify({ email: 'reset-user@example.com', password: 'NewPassword12345' }),
     });
     expect(login.status).toBe(200);
+  });
+
+  it('verifies an email with a one-time code, counts attempts and blocks reuse', async () => {
+    const a = await register('otp-verify');
+    const code = '123456';
+    await prisma.oneTimeCode.create({
+      data: { userId: a.userId, purpose: 'EMAIL_VERIFICATION', codeHash: sha(code), expiresAt: new Date(Date.now() + 600_000) },
+    });
+
+    const call = (value: string) =>
+      agent().call(verifyEmailRoute, '/api/v1/auth/verify-email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'otp-verify@example.com', code: value }),
+      });
+
+    expect((await call('000000')).status).toBe(400);
+    const record = await prisma.oneTimeCode.findFirstOrThrow({ where: { userId: a.userId, purpose: 'EMAIL_VERIFICATION' } });
+    expect(record.attempts).toBe(1);
+
+    expect((await call(code)).status).toBe(200);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: 'otp-verify@example.com' } });
+    expect(user.emailVerifiedAt).toBeTruthy();
+
+    expect((await call(code)).status).toBe(400);
+  });
+
+  it('rejects expired codes', async () => {
+    const a = await register('otp-expired');
+    await prisma.oneTimeCode.create({
+      data: { userId: a.userId, purpose: 'EMAIL_VERIFICATION', codeHash: sha('111111'), expiresAt: new Date(Date.now() - 1000) },
+    });
+    const res = await agent().call(verifyEmailRoute, '/api/v1/auth/verify-email', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'otp-expired@example.com', code: '111111' }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('resets a password with a one-time code and revokes sessions', async () => {
+    const a = await register('otp-reset');
+    await prisma.oneTimeCode.create({
+      data: { userId: a.userId, purpose: 'PASSWORD_RESET', codeHash: sha('654321'), expiresAt: new Date(Date.now() + 600_000) },
+    });
+    const res = await agent().call(resetPassword, '/api/v1/auth/reset-password', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'otp-reset@example.com', code: '654321', password: 'NewPassword12345' }),
+    });
+    expect(res.status).toBe(200);
+    expect((await a.agent.call(meRoute, '/api/v1/auth/me')).status).toBe(401);
+
+    const login = await agent().call(loginRoute, '/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'otp-reset@example.com', password: 'NewPassword12345' }),
+    });
+    expect(login.status).toBe(200);
+  });
+
+  it('tells the UI whether an email is registered on forgot-password', async () => {
+    const unknown = await agent().call(forgotPasswordRoute, '/api/v1/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'nobody@example.com' }),
+    });
+    expect(unknown.status).toBe(200);
+    expect(unknown.body).toEqual({ ok: true, registered: false });
+
+    await register('forgot-known');
+    const known = await agent().call(forgotPasswordRoute, '/api/v1/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'forgot-known@example.com' }),
+    });
+    expect(known.status).toBe(200);
+    expect(known.body).toEqual({ ok: true, registered: true });
   });
 });

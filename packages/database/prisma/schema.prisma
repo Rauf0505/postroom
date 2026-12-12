@@ -131,6 +131,11 @@ enum NotificationType {
   SYSTEM
 }
 
+enum OneTimeCodePurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 // ---------------------------------------------------------------------------
 // Identity, sessions, tenancy
 // ---------------------------------------------------------------------------
@@ -157,6 +162,7 @@ model User {
   socialAccounts   SocialAccount[]
   emailTokens      EmailVerificationToken[]
   resetTokens      PasswordResetToken[]
+  oneTimeCodes     OneTimeCode[]
 }
 
 model Session {
@@ -199,6 +205,23 @@ model PasswordResetToken {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+/// Short numeric one-time codes (email verification, password reset). Only the
+/// SHA-256 hash is stored; codes are single-use with expiry and attempt limits.
+model OneTimeCode {
+  id          String             @id @default(uuid()) @db.Uuid
+  userId      String             @db.Uuid
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose     OneTimeCodePurpose
+  codeHash    String             @unique
+  expiresAt   DateTime
+  attempts    Int                @default(0)
+  maxAttempts Int                @default(5)
+  consumedAt  DateTime?
+  createdAt   DateTime           @default(now())
+
+  @@index([userId, purpose])
 }
 
 model Workspace {

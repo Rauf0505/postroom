@@ -53,7 +53,7 @@ export class OauthService {
   }
 
   private supportsPkce(provider: Provider): boolean {
-    return provider === 'TIKTOK' || provider === 'YOUTUBE' || provider === 'LINKEDIN';
+    return provider === 'TIKTOK' || provider === 'YOUTUBE';
   }
 
   private selectionKey(token: string): string {

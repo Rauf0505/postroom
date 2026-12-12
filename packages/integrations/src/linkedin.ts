@@ -10,7 +10,7 @@ import {
   PublishResult,
   ValidateResult,
 } from './types';
-import { formEncode, httpJson, withQuery } from './http';
+import { fetchBytes, formEncode, httpJson, withQuery } from './http';
 
 const BASE_SCOPES = ['openid', 'profile', 'w_member_social'];
 const ORG_SCOPES = ['rw_organization_admin', 'w_organization_social', 'r_organization_social'];
@@ -24,7 +24,8 @@ const ORG_SCOPES = ['rw_organization_admin', 'w_organization_social', 'r_organiz
  * - Token: POST https://www.linkedin.com/oauth/v2/accessToken
  * - User info: GET https://api.linkedin.com/v2/userinfo
  * - Organizations: GET https://api.linkedin.com/v2/organizationAcls?q=roleAssignee
- * - Media: POST https://api.linkedin.com/v2/assets?action=registerUpload
+ * - Images: POST /rest/images?action=initializeUpload + PUT + /rest/posts
+ * - Videos: POST /rest/videos?action=initializeUpload + PUT parts + finalizeUpload
  * - Posts: POST https://api.linkedin.com/rest/posts (LinkedIn-Version header)
  *
  * Personal posting uses w_member_social. Organization posting and analytics
@@ -36,14 +37,14 @@ export class LinkedInAdapter implements ProviderAdapter {
   private readonly apiVersion: string;
 
   constructor(private readonly creds: ProviderCredentials) {
-    this.apiVersion = creds.apiVersion || '202411';
+    this.apiVersion = creds.apiVersion || '202611';
   }
 
   isConfigured(): boolean {
     return Boolean(this.creds.clientId && this.creds.clientSecret && this.creds.redirectUri);
   }
 
-  getAuthorizationUrl({ state, codeChallenge }: AuthorizationParams): string {
+  getAuthorizationUrl({ state }: AuthorizationParams): string {
     if (!this.isConfigured()) throw new Error('LinkedIn is not configured.');
     const orgScopes = this.creds.extra?.linkedinOrgScopes === 'true' ? ORG_SCOPES : [];
     return withQuery('https://www.linkedin.com/oauth/v2/authorization', {
@@ -52,12 +53,10 @@ export class LinkedInAdapter implements ProviderAdapter {
       redirect_uri: this.creds.redirectUri,
       state,
       scope: [...BASE_SCOPES, ...orgScopes].join(' '),
-      code_challenge: codeChallenge,
-      code_challenge_method: codeChallenge ? 'S256' : undefined,
     });
   }
 
-  async exchangeCode(code: string, codeVerifier?: string): Promise<OAuthTokens> {
+  async exchangeCode(code: string): Promise<OAuthTokens> {
     const res = await httpJson<any>('https://www.linkedin.com/oauth/v2/accessToken', {
       provider: 'LinkedIn',
       method: 'POST',
@@ -68,7 +67,6 @@ export class LinkedInAdapter implements ProviderAdapter {
         redirect_uri: this.creds.redirectUri,
         client_id: this.creds.clientId,
         client_secret: this.creds.clientSecret,
-        code_verifier: codeVerifier,
       }),
     });
     return {
@@ -156,38 +154,83 @@ export class LinkedInAdapter implements ProviderAdapter {
     kind: 'IMAGE' | 'VIDEO',
     mediaUrl: string,
   ): Promise<string> {
-    const recipe = kind === 'IMAGE' ? 'urn:li:digitalmediaRecipe:feedshare-image' : 'urn:li:digitalmediaRecipe:feedshare-video';
-    const reg = await httpJson<any>('https://api.linkedin.com/v2/assets?action=registerUpload', {
+    const { bytes, contentType } = await fetchBytes(mediaUrl, 500 * 1024 * 1024);
+    const headers = {
+      authorization: `Bearer ${accessToken}`,
+      'content-type': 'application/json',
+      'LinkedIn-Version': this.apiVersion,
+      'X-Restli-Protocol-Version': '2.0.0',
+    };
+
+    if (kind === 'IMAGE') {
+      const reg = await httpJson<any>('https://api.linkedin.com/rest/images?action=initializeUpload', {
+        provider: 'LinkedIn',
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ initializeUploadRequest: { owner } }),
+      });
+      const uploadUrl = reg.data?.value?.uploadUrl;
+      const imageUrn = reg.data?.value?.image;
+      if (!uploadUrl || !imageUrn) throw new Error('LinkedIn did not return an image upload URL.');
+      const put = await fetch(uploadUrl, { method: 'PUT', headers: { authorization: `Bearer ${accessToken}`, 'content-type': contentType }, body: bytes });
+      if (!put.ok) throw new Error(`LinkedIn image upload failed (HTTP ${put.status}).`);
+      return String(imageUrn);
+    }
+
+    const reg = await httpJson<any>('https://api.linkedin.com/rest/videos?action=initializeUpload', {
       provider: 'LinkedIn',
       method: 'POST',
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-        'content-type': 'application/json',
-        'LinkedIn-Version': this.apiVersion,
-        'X-Restli-Protocol-Version': '2.0.0',
-      },
+      headers,
       body: JSON.stringify({
-        registerUploadRequest: {
-          recipes: [recipe],
-          owner,
-          serviceRelationships: [{ relationshipType: 'OWNER', identifier: 'urn:li:userGeneratedContent' }],
-        },
+        initializeUploadRequest: { owner, fileSizeBytes: bytes.length, uploadCaptions: false, uploadThumbnail: false },
       }),
     });
-    const uploadUrl: string | undefined =
-      reg.data?.value?.uploadMechanism?.['com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest']?.uploadUrl;
-    const asset: string | undefined = reg.data?.value?.asset;
-    if (!uploadUrl || !asset) throw new Error('LinkedIn did not return an upload URL.');
-    const binary = await fetch(mediaUrl);
-    if (!binary.ok) throw new Error(`Could not fetch media for LinkedIn upload (HTTP ${binary.status}).`);
-    const bytes = Buffer.from(await binary.arrayBuffer());
-    const put = await fetch(uploadUrl, {
-      method: 'PUT',
-      headers: { authorization: `Bearer ${accessToken}`, 'content-type': kind === 'IMAGE' ? 'image/jpeg' : 'video/mp4' },
-      body: bytes,
+    const value = reg.data?.value ?? {};
+    const videoUrn = value.video;
+    const uploadToken = value.uploadToken ?? '';
+    const instructions = Array.isArray(value.uploadInstructions) ? value.uploadInstructions : [];
+    if (!videoUrn || !instructions.length) throw new Error('LinkedIn did not return video upload instructions.');
+
+    const uploadedPartIds: string[] = [];
+    for (const instruction of instructions) {
+      const first = Number(instruction.firstByte ?? 0);
+      const last = Number(instruction.lastByte ?? bytes.length - 1);
+      const chunk = bytes.subarray(first, last + 1);
+      const part = await fetch(String(instruction.uploadUrl), {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/octet-stream' },
+        body: chunk,
+      });
+      if (!part.ok) throw new Error(`LinkedIn video part upload failed (HTTP ${part.status}).`);
+      const etag = part.headers.get('etag') ?? part.headers.get('ETag');
+      if (!etag) throw new Error('LinkedIn did not return an ETag for an uploaded video part.');
+      uploadedPartIds.push(etag);
+    }
+
+    await httpJson<any>('https://api.linkedin.com/rest/videos?action=finalizeUpload', {
+      provider: 'LinkedIn',
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ finalizeUploadRequest: { video: videoUrn, uploadToken, uploadedPartIds } }),
     });
-    if (!put.ok) throw new Error(`LinkedIn media upload failed (HTTP ${put.status}).`);
-    return asset;
+    await this.waitForVideoAvailable(accessToken, String(videoUrn));
+    return String(videoUrn);
+  }
+
+  private async waitForVideoAvailable(accessToken: string, videoUrn: string): Promise<void> {
+    const headers = {
+      authorization: `Bearer ${accessToken}`,
+      'LinkedIn-Version': this.apiVersion,
+      'X-Restli-Protocol-Version': '2.0.0',
+    };
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const res = await httpJson<any>(`https://api.linkedin.com/rest/videos/${encodeURIComponent(videoUrn)}`, { provider: 'LinkedIn', headers });
+      const status = res.data?.status;
+      if (status === 'AVAILABLE') return;
+      if (status === 'PROCESSING_FAILED') throw new Error('LinkedIn video processing failed.');
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+    throw new Error('LinkedIn video is still processing.');
   }
 
   async publish(input: PublishInput): Promise<PublishResult> {

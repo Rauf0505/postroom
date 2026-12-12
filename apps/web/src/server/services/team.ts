@@ -1,6 +1,7 @@
 import { prisma } from '../prisma';
 import { crypto } from '../crypto';
 import { mail } from '../mail';
+import { invitationEmail } from '../email/templates';
 import { audit } from '../audit';
 import { getEnv } from '../env';
 import type { IssuedSession } from '../cookies';
@@ -53,8 +54,7 @@ export class TeamService {
     const link = `${getEnv().APP_BASE_URL}/invite?token=${encodeURIComponent(token)}`;
     await mail.send({
       to: input.email,
-      subject: `You are invited to ${auth.workspace.name} on Postroom`,
-      text: `You have been invited to join ${auth.workspace.name} as ${input.role}.\n\nAccept the invitation: ${link}\n\nThis invitation expires in 7 days.`,
+      ...invitationEmail({ workspaceName: auth.workspace.name, role: input.role, link }),
     });
     await audit.record({
       workspaceId: auth.workspace.id,

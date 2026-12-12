@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from '../../lib/router';
 import { api, errorMessage } from '../../lib/api';
+import { Alert, AuthShell, PasswordInput, PasswordStrength } from '../../components/auth-ui';
 
 export function ResetPasswordPage() {
   const [params] = useSearchParams();
@@ -31,36 +32,71 @@ export function ResetPasswordPage() {
     }
   };
 
+  if (!token) {
+    return (
+      <AuthShell title="Reset link is incomplete" subtitle="This page needs a valid token from your reset email.">
+        <Alert>This link is missing its token. Request a new reset email.</Alert>
+        <Link className="btn primary block" to="/forgot-password">
+          Request a new code
+        </Link>
+        <div className="auth-foot">
+          <p>
+            <Link to="/login">Back to sign in</Link>
+          </p>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  if (done) {
+    return (
+      <AuthShell title="Password updated" subtitle="All existing sessions were signed out.">
+        <Alert kind="ok">Your password is updated. Sign in with the new one.</Alert>
+        <Link className="btn primary block" to="/login">
+          Sign in
+        </Link>
+      </AuthShell>
+    );
+  }
+
   return (
-    <div className="auth-wrap">
-      <div className="card auth-card">
-        <div className="brand"><i>P</i>Postroom</div>
-        <h1 style={{ fontSize: 22 }}>Choose a new password</h1>
-        {!token ? (
-          <p className="form-error">This link is missing its token. Request a new reset email.</p>
-        ) : done ? (
-          <>
-            <p className="form-ok">Password updated. All existing sessions were signed out.</p>
-            <Link className="btn primary block" to="/login">Sign in</Link>
-          </>
-        ) : (
-          <>
-            {error ? <p className="form-error">{error}</p> : null}
-            <form onSubmit={submit}>
-              <div className="fld">
-                <label className="lbl" htmlFor="np">New password</label>
-                <input id="np" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-              </div>
-              <div className="fld">
-                <label className="lbl" htmlFor="cp">Confirm password</label>
-                <input id="cp" type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-              </div>
-              <button className="btn primary block" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Set new password'}</button>
-            </form>
-          </>
-        )}
-        <div className="auth-foot"><Link to="/login">Back to sign in</Link></div>
+    <AuthShell title="Choose a new password" subtitle="Make it long, unique and hard to guess.">
+      {error ? <Alert>{error}</Alert> : null}
+      <form onSubmit={submit}>
+        <div className="fld">
+          <label className="lbl" htmlFor="np">
+            New password
+          </label>
+          <PasswordInput
+            id="np"
+            autoComplete="new-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <PasswordStrength password={password} />
+        </div>
+        <div className="fld">
+          <label className="lbl" htmlFor="cp">
+            Confirm password
+          </label>
+          <PasswordInput
+            id="cp"
+            autoComplete="new-password"
+            required
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+        </div>
+        <button className="btn primary block" type="submit" disabled={busy}>
+          {busy ? 'Saving…' : 'Set new password'}
+        </button>
+      </form>
+      <div className="auth-foot">
+        <p>
+          <Link to="/login">Back to sign in</Link>
+        </p>
       </div>
-    </div>
+    </AuthShell>
   );
 }

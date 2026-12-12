@@ -1,7 +1,7 @@
 import argon2 from 'argon2';
 import { prisma } from '../prisma';
 import { crypto } from '../crypto';
-import { mail } from '../mail';
+import { otp } from './otp';
 import { rateLimit } from '../rate-limit';
 import { audit } from '../audit';
 import { getEnv } from '../env';
@@ -72,7 +72,7 @@ export class AuthService {
       return { user, workspace };
     });
 
-    await this.sendVerificationEmail(user.id, user.email, user.name);
+    await otp.issue(user, 'EMAIL_VERIFICATION', meta);
     const session = await this.issueSession(user.id, meta);
     await audit.record({
       workspaceId: workspace.id,
@@ -151,19 +151,6 @@ export class AuthService {
     };
   }
 
-  private async sendVerificationEmail(userId: string, email: string, name: string): Promise<void> {
-    const token = crypto.randomToken(32);
-    await prisma.emailVerificationToken.create({
-      data: { userId, tokenHash: crypto.hashToken(token), expiresAt: new Date(Date.now() + 24 * 3600 * 1000) },
-    });
-    const link = `${getEnv().APP_BASE_URL}/verify-email?token=${encodeURIComponent(token)}`;
-    await mail.send({
-      to: email,
-      subject: 'Verify your Postroom email',
-      text: `Hi ${name},\n\nVerify your email: ${link}\n\nThis link expires in 24 hours.`,
-    });
-  }
-
   async verifyEmail(token: string): Promise<{ verified: boolean }> {
     const record = await prisma.emailVerificationToken.findUnique({ where: { tokenHash: crypto.hashToken(token) } });
     if (!record || record.usedAt || record.expiresAt < new Date()) {
@@ -176,22 +163,29 @@ export class AuthService {
     return { verified: true };
   }
 
-  async forgotPassword(email: string, meta: RequestMeta): Promise<{ ok: true }> {
+  async verifyEmailCode(email: string, code: string): Promise<{ verified: boolean }> {
+    const { userId } = await otp.verify(email, 'EMAIL_VERIFICATION', code);
+    await prisma.user.update({ where: { id: userId }, data: { emailVerifiedAt: new Date() } });
+    return { verified: true };
+  }
+
+  /** Silent on unknown/already-verified accounts to avoid email enumeration. */
+  async resendVerification(email: string, meta: RequestMeta): Promise<{ ok: true }> {
+    await rateLimit.consume(`resend-verify:${meta.ip}:${email}`, 5, 3600);
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (user && !user.emailVerifiedAt) await otp.issue(user, 'EMAIL_VERIFICATION', meta);
+    return { ok: true };
+  }
+
+  /**
+   * Always returns 200. `registered` tells the UI whether a code was actually
+   * sent so it can point unknown emails at sign-up instead of a dead code form.
+   */
+  async forgotPassword(email: string, meta: RequestMeta): Promise<{ ok: true; registered: boolean }> {
     await rateLimit.consume(`forgot:${meta.ip}:${email}`, 5, 3600);
     const user = await prisma.user.findUnique({ where: { email } });
-    if (user) {
-      const token = crypto.randomToken(32);
-      await prisma.passwordResetToken.create({
-        data: { userId: user.id, tokenHash: crypto.hashToken(token), expiresAt: new Date(Date.now() + 3600 * 1000) },
-      });
-      const link = `${getEnv().APP_BASE_URL}/reset-password?token=${encodeURIComponent(token)}`;
-      await mail.send({
-        to: user.email,
-        subject: 'Reset your Postroom password',
-        text: `Hi ${user.name},\n\nReset your password: ${link}\n\nThis link expires in 1 hour. If you did not request it, ignore this email.`,
-      });
-    }
-    return { ok: true };
+    if (user) await otp.issue(user, 'PASSWORD_RESET', meta);
+    return { ok: true, registered: Boolean(user) };
   }
 
   async resetPassword(token: string, password: string): Promise<{ ok: true }> {
@@ -204,6 +198,16 @@ export class AuthService {
       prisma.user.update({ where: { id: record.userId }, data: { passwordHash } }),
       prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
       prisma.session.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
+    ]);
+    return { ok: true };
+  }
+
+  async resetPasswordWithCode(email: string, code: string, password: string): Promise<{ ok: true }> {
+    const { userId } = await otp.verify(email, 'PASSWORD_RESET', code);
+    const passwordHash = await argon2.hash(password, ARGON_OPTIONS);
+    await prisma.$transaction([
+      prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
+      prisma.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } }),
     ]);
     return { ok: true };
   }

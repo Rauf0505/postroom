@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useLocation, useNavigate } from '../lib/router';
+import { Link, useLocation, useNavigate } from '../lib/router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { NotificationDto } from '@postroom/shared';
 import { useAuth } from '../context/AuthContext';
@@ -146,6 +146,14 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <main>
+            {session.user.emailVerified ? null : (
+              <div className="verify-banner">
+                <span>Your email is not verified yet. Verify it to secure your account and enable password recovery.</span>
+                <Link className="btn sm" to={`/verify-email?email=${encodeURIComponent(session.user.email)}`}>
+                  Verify email
+                </Link>
+              </div>
+            )}
             {children}
           </main>
         </div>

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { TokenCipher, EncryptedValue } from '@postroom/integrations';
 
 export type { EncryptedValue };
@@ -38,6 +38,13 @@ export class CryptoService {
 
   randomHex(bytes = 16): string {
     return randomBytes(bytes).toString('hex');
+  }
+
+  /** Cryptographically random numeric code (leading zeros preserved). */
+  randomDigits(length = 6): string {
+    let code = '';
+    while (code.length < length) code += randomInt(0, 10).toString();
+    return code;
   }
 
   pkceVerifier(): string {

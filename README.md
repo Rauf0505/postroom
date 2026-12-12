@@ -110,7 +110,8 @@ social account was connected or published to** in this environment.
 | LinkedIn | implemented | BLOCKED: LinkedIn app + approved products |
 
 Missing credentials make the provider report **Not configured**; nothing is
-faked. Setup steps: `docs/api-setup.md`.
+faked. **Complete provider-by-provider setup:** `docs/connect-all-platforms.md`.
+Concise adapter reference: `docs/api-setup.md`.
 
 ## What works now
 

@@ -115,12 +115,22 @@ export const loginSchema = z.object({
 
 export const forgotPasswordSchema = z.object({ email });
 
-export const resetPasswordSchema = z.object({
-  token: z.string().min(20).max(200),
-  password,
-});
+const verificationCode = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, 'Enter the 6-digit code.');
 
-export const verifyEmailSchema = z.object({ token: z.string().min(20).max(200) });
+export const verifyEmailSchema = z.union([
+  z.object({ token: z.string().min(20).max(200) }),
+  z.object({ email, code: verificationCode }),
+]);
+
+export const resendVerificationSchema = z.object({ email });
+
+export const resetPasswordSchema = z.union([
+  z.object({ token: z.string().min(20).max(200), password }),
+  z.object({ email, code: verificationCode, password }),
+]);
 
 export const createClientSchema = z.object({
   name: z.string().trim().min(1).max(120),

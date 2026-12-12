@@ -1,5 +1,9 @@
 # Provider setup
 
+**Complete, current, step-by-step guide:** [`connect-all-platforms.md`](connect-all-platforms.md).
+This concise reference retains adapter details; use the complete guide for every
+platform, callback, scope, product, environment key, review requirement and test.
+
 Everything here is an **external prerequisite**. The code is implemented, but
 live OAuth, publishing and analytics need developer apps, eligible accounts and
 usually review. Until then each provider reports **Not configured** (missing
@@ -124,7 +128,7 @@ Base rules:
 - Create an app, associate it with a Page if you need organization posting.
 - Env: `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`,
   `LINKEDIN_REDIRECT_URI=http://localhost:3100/api/v1/oauth/linkedin/callback`,
-  `LINKEDIN_API_VERSION=202411` (headers must be kept current),
+  `LINKEDIN_API_VERSION=202611`; verify LinkedIn migrations and renew regularly;
   `LINKEDIN_ORG_SCOPES=true` to request organization scopes.
 - Scopes: `openid profile w_member_social`; organization scopes
   `rw_organization_admin w_organization_social r_organization_social` require

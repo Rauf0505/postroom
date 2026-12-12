@@ -15,7 +15,8 @@ verification), BLOCKED (needs credentials/approval/infrastructure outside the re
 - [x] DONE – Docker Compose infra: PostgreSQL, Redis (AOF), MailHog (+ app profile).
 - [x] DONE – Prisma schema for all specified tables + migration `init`.
 - [x] DONE – Auth: register/login/logout/me, Argon2id, server sessions, CSRF,
-      rate limits, email verification and password reset tokens.
+      rate limits, 6-digit OTP email verification and password reset (hashed,
+      expiring, attempt-limited) with link fallback, branded HTML emails.
 - [x] DONE – RBAC matrix, workspace/client membership, last-admin protection.
 - [x] DONE – Tenant isolation verified by route-handler integration tests.
 
@@ -47,11 +48,17 @@ verification), BLOCKED (needs credentials/approval/infrastructure outside the re
 - [x] DONE – Facebook Pages, Instagram professional, TikTok, YouTube and LinkedIn adapters.
 - [x] DONE – Token encryption, locked refresh, revocation, reconnect.
 - [x] DONE – Secure client connection links (hashed one-time tokens, expiry, revoke).
+- [x] DONE – Complete current provider setup guide with exact callbacks, scopes,
+      environment, account types, restrictions, review and testing:
+      `docs/connect-all-platforms.md`.
+- [x] DONE – Facebook Graph `v26.0`, LinkedIn `202611`, current LinkedIn
+      Images/Videos/Posts APIs, accurate PKCE and Google offline consent setup.
 - [ ] BLOCKED – Live Facebook/Instagram OAuth + publish + analytics (Meta app, review, accounts).
 - [ ] BLOCKED – Live TikTok OAuth + post audit.
 - [ ] BLOCKED – Live YouTube OAuth + upload quota/verification.
 - [ ] BLOCKED – Live LinkedIn OAuth + approved products.
-  Exact scopes/versions must be re-verified when credentials exist (`docs/api-setup.md`).
+  Official scope/version checks were re-run; live credentials are still required
+  (`docs/connect-all-platforms.md`, `docs/api-setup.md`).
 
 ## Production readiness
 
@@ -69,9 +76,10 @@ verification), BLOCKED (needs credentials/approval/infrastructure outside the re
 - [x] PARTIAL – Docker app profile authored but not built in this environment.
 - [x] PARTIAL – React 18 works but is deprecated on Next 16; upgrade to React 19
       before Next 17.
-- [ ] BLOCKED – Production hosting, domain, TLS, managed Postgres/Redis/R2.
+- [ ] BLOCKED – Production hosting, domain, TLS, managed Postgres/Redis/ImageKit.
 - [ ] BLOCKED – Provider app reviews and business verification.
-- [ ] BLOCKED – SMTP provider credentials (MailHog works locally).
+- [x] DONE – SMTP configured (Hostinger `smtp.hostinger.com:465`, sender
+      `no-reply@nexveins.com`); MailHog still used for local dev.
 
 ## Verification commands run
 
