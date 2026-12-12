@@ -114,8 +114,8 @@ separate long-lived BullMQ process. Scheduled posts still require a worker host.
 
 ```text
 NODE_ENV=production
-APP_BASE_URL=https://postroom.vercel.app
-API_BASE_URL=https://postroom.vercel.app
+APP_BASE_URL=https://postroom-nu.vercel.app
+API_BASE_URL=https://postroom-nu.vercel.app
 COOKIE_SECURE=true
 TRUST_PROXY=true
 DATABASE_URL=...
@@ -144,13 +144,13 @@ TIKTOK_CLIENT_SECRET=...
 TIKTOK_REDIRECT_URI=https://postroom.vercel.app/api/v1/oauth/tiktok/callback
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
-GOOGLE_REDIRECT_URI=https://postroom.vercel.app/api/v1/oauth/youtube/callback
+GOOGLE_REDIRECT_URI=https://postroom-nu.vercel.app/api/v1/oauth/youtube/callback
 LINKEDIN_CLIENT_ID=...
 LINKEDIN_CLIENT_SECRET=...
 LINKEDIN_REDIRECT_URI=https://postroom.vercel.app/api/v1/oauth/linkedin/callback
 ```
 
-Replace `postroom.vercel.app` with the actual Vercel URL or custom domain. All
+Replace `postroom-nu.vercel.app` with the actual Vercel URL or custom domain. All
 provider callbacks in the platform dashboards must match `*_REDIRECT_URI`
 exactly.
 

@@ -113,7 +113,7 @@ export class OauthService {
         expiresAt: new Date(Date.now() + STATE_TTL_MS),
       },
     });
-    return { authorizationUrl: adapter.getAuthorizationUrl({ state, codeChallenge: challenge }) };
+    return { authorizationUrl: adapter.getAuthorizationUrl({ state, codeChallenge: challenge, forceConsent: provider === 'YOUTUBE' }) };
   }
 
   async handleCallback(providerParam: string, query: Record<string, string | undefined>): Promise<string> {
@@ -449,7 +449,7 @@ export class OauthService {
         expiresAt: new Date(Date.now() + STATE_TTL_MS),
       },
     });
-    return { authorizationUrl: adapter.getAuthorizationUrl({ state, codeChallenge: challenge }) };
+    return { authorizationUrl: adapter.getAuthorizationUrl({ state, codeChallenge: challenge, forceConsent: request.provider === 'YOUTUBE' }) };
   }
 
   async selectForConnectionRequest(rawToken: string, selectionToken: string, externalIds: string[]) {
@@ -485,16 +485,28 @@ export class OauthService {
     const account = await this.accountForUser(auth, accountId);
     if (account.credential) {
       try {
+        const credential = account.credential;
+        const accessToken = crypto.decrypt({
+          ciphertext: credential.accessTokenEnc,
+          iv: credential.accessTokenIv,
+          tag: credential.accessTokenTag,
+          keyVersion: credential.keyVersion,
+        });
+        const refreshToken =
+          credential.refreshTokenEnc && credential.refreshTokenIv && credential.refreshTokenTag
+            ? crypto.decrypt({
+                ciphertext: credential.refreshTokenEnc,
+                iv: credential.refreshTokenIv,
+                tag: credential.refreshTokenTag,
+                keyVersion: credential.keyVersion,
+              })
+            : undefined;
         const adapter = this.adapter(account.provider);
         if (adapter.revoke) {
           await adapter.revoke({
-            accessToken: crypto.decrypt({
-              ciphertext: account.credential.accessTokenEnc,
-              iv: account.credential.accessTokenIv,
-              tag: account.credential.accessTokenTag,
-              keyVersion: account.credential.keyVersion,
-            }),
-            scopes: account.credential.scopes,
+            accessToken,
+            refreshToken,
+            scopes: credential.scopes,
           });
         }
       } catch (err) {

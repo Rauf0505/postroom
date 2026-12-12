@@ -8,6 +8,7 @@ import {
   ProviderCredentials,
   PublishInput,
   PublishResult,
+  ProviderError,
   ValidateResult,
 } from './types';
 import { fetchBytes, formEncode, httpJson, withQuery } from './http';
@@ -19,6 +20,54 @@ const SCOPES = [
 ];
 
 const MAX_VIDEO_BYTES = 256 * 1024 * 1024;
+const PRIVACY_LEVELS = ['private', 'unlisted', 'public'] as const;
+const RATE_LIMIT_REASONS = new Set([
+  'quotaExceeded',
+  'dailyLimitExceeded',
+  'userRateLimitExceeded',
+  'rateLimitExceeded',
+  'uploadLimitExceeded',
+  'dailyUploadLimitExceeded',
+  'storageQuotaExceeded',
+]);
+
+function safeDetail(message: string): string {
+  return message
+    .replace(/access_token=[^&\s]+/gi, 'access_token=[redacted]')
+    .replace(/client_secret=[^&\s]+/gi, 'client_secret=[redacted]')
+    .replace(/refresh_token=[^&\s]+/gi, 'refresh_token=[redacted]')
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1[redacted]')
+    .slice(0, 500);
+}
+
+async function throwGoogleError(res: Response, stage: string): Promise<never> {
+  const text = await res.text().catch(() => '');
+  let data: any = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+
+  const err = data?.error;
+  const reason = String(err?.errors?.[0]?.reason ?? err?.status ?? err?.code ?? '');
+  const detail = safeDetail(String(err?.message ?? err?.errors?.[0]?.message ?? err ?? ''));
+  const status = res.status;
+  let category: ProviderError['category'] = 'PROVIDER_ERROR';
+  if (status === 401) category = 'AUTH';
+  else if (status === 429 || RATE_LIMIT_REASONS.has(reason)) category = 'RATE_LIMIT';
+  else if (status === 403 || status === 402) category = 'PERMISSION';
+  else if (status === 400 || status === 404 || status === 422) category = 'VALIDATION';
+
+  const retryable = category === 'RATE_LIMIT' || status === 429 || status >= 500 || status === 408;
+  const retryAfterSeconds = Number(res.headers.get('retry-after')) || undefined;
+  const providerRequestId = res.headers.get('x-goog-request-id') ?? res.headers.get('x-guploader-uploadid') ?? undefined;
+  const prefix = `YouTube ${stage} failed (HTTP ${status})`;
+  const suffix = [reason, detail].filter(Boolean).join(': ');
+  throw new ProviderError(suffix ? `${prefix}: ${safeDetail(suffix)}` : prefix, category, retryable, status, retryAfterSeconds, providerRequestId);
+}
 
 /**
  * YouTube via Google OAuth, YouTube Data API v3 and YouTube Analytics API.
@@ -103,7 +152,8 @@ export class YouTubeAdapter implements ProviderAdapter {
   }
 
   async revoke(tokens: OAuthTokens): Promise<void> {
-    await httpJson(withQuery('https://oauth2.googleapis.com/revoke', { token: tokens.accessToken }), {
+    const token = tokens.refreshToken ?? tokens.accessToken;
+    await httpJson(withQuery('https://oauth2.googleapis.com/revoke', { token }), {
       provider: 'Google',
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -138,48 +188,66 @@ export class YouTubeAdapter implements ProviderAdapter {
 
   async publish(input: PublishInput): Promise<PublishResult> {
     const media = input.media.find((m) => m.kind === 'VIDEO');
-    if (!media) throw new Error('YouTube accepts video uploads only.');
+    if (!media) throw new ProviderError('YouTube accepts video uploads only.', 'VALIDATION', false);
     const title = input.title?.trim();
-    if (!title) throw new Error('YouTube requires a video title.');
-    const privacy = String(input.settings.youtubePrivacy ?? 'private');
+    if (!title) throw new ProviderError('YouTube requires a video title.', 'VALIDATION', false);
+    if (title.length > 100) throw new ProviderError('YouTube video titles are limited to 100 characters.', 'VALIDATION', false);
+
+    const requestedPrivacy = String(input.settings.youtubePrivacy ?? 'private');
+    if (!(PRIVACY_LEVELS as readonly string[]).includes(requestedPrivacy)) {
+      throw new ProviderError('YouTube privacy must be private, unlisted, or public.', 'VALIDATION', false);
+    }
+    const privacy = requestedPrivacy as (typeof PRIVACY_LEVELS)[number];
     const madeForKids = Boolean(input.settings.youtubeMadeForKids ?? false);
 
     const { bytes, contentType } = await fetchBytes(media.url, MAX_VIDEO_BYTES);
-    const init = await fetch(
-      withQuery('https://www.googleapis.com/upload/youtube/v3/videos', {
-        uploadType: 'resumable',
-        part: 'snippet,status',
-      }),
-      {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${input.accessToken}`,
-          'content-type': 'application/json',
-          'x-upload-content-type': contentType || 'video/mp4',
-          'x-upload-content-length': String(bytes.byteLength),
-        },
-        body: JSON.stringify({
-          snippet: { title: title.slice(0, 100), description: input.caption.slice(0, 5000), categoryId: '22' },
-          status: { privacyStatus: privacy, selfDeclaredMadeForKids: madeForKids },
+    let init: Response;
+    try {
+      init = await fetch(
+        withQuery('https://www.googleapis.com/upload/youtube/v3/videos', {
+          uploadType: 'resumable',
+          part: 'snippet,status',
         }),
-      },
-    );
-    if (!init.ok) {
-      throw new Error(`YouTube upload initialization failed (HTTP ${init.status}). Check quota and scopes.`);
+        {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${input.accessToken}`,
+            'content-type': 'application/json',
+            'x-upload-content-type': contentType || 'video/mp4',
+            'x-upload-content-length': String(bytes.byteLength),
+          },
+          body: JSON.stringify({
+            snippet: { title, description: input.caption.slice(0, 5000), categoryId: '22' },
+            status: { privacyStatus: privacy, selfDeclaredMadeForKids: madeForKids },
+          }),
+        },
+      );
+    } catch {
+      throw new ProviderError('Network error initializing YouTube upload; remote result requires reconciliation.', 'NETWORK', true);
     }
+    if (!init.ok) await throwGoogleError(init, 'upload initialization');
     const location = init.headers.get('location');
-    if (!location) throw new Error('YouTube did not return a resumable upload URL.');
+    if (!location) throw new ProviderError('YouTube did not return a resumable upload URL.', 'PROVIDER_ERROR', false);
 
-    const upload = await fetch(location, {
-      method: 'PUT',
-      headers: { 'content-type': contentType || 'video/mp4', 'content-length': String(bytes.byteLength) },
-      body: bytes,
-    });
-    if (!upload.ok) {
-      const text = await upload.text().catch(() => '');
-      throw new Error(`YouTube upload failed (HTTP ${upload.status}): ${text.slice(0, 300)}`);
+    let upload: Response;
+    try {
+      upload = await fetch(location, {
+        method: 'PUT',
+        headers: { 'content-type': contentType || 'video/mp4', 'content-length': String(bytes.byteLength) },
+        body: bytes,
+      });
+    } catch {
+      throw new ProviderError('Network error uploading to YouTube; remote result requires reconciliation.', 'NETWORK', true);
     }
-    const video = (await upload.json()) as { id: string };
+    if (!upload.ok) await throwGoogleError(upload, 'upload');
+
+    let video: { id?: string };
+    try {
+      video = (await upload.json()) as { id?: string };
+    } catch {
+      throw new ProviderError('YouTube returned an unreadable upload response; remote result requires reconciliation.', 'UNKNOWN', false);
+    }
+    if (!video.id) throw new ProviderError('YouTube returned no video id; remote result requires reconciliation.', 'UNKNOWN', false);
     return {
       outcome: 'PROCESSING',
       providerPostId: video.id,
@@ -194,14 +262,15 @@ export class YouTubeAdapter implements ProviderAdapter {
       { provider: 'YouTube', headers: { authorization: `Bearer ${input.accessToken}` } },
     );
     const status = res.data.items?.[0]?.status;
-    if (!status) return { outcome: 'PUBLISHED', providerPostId: input.providerPostId };
+    if (!status) return { outcome: 'PROCESSING', providerPostId: input.providerPostId, detail: 'Waiting for YouTube status.' };
     if (status.uploadStatus === 'failed' || status.uploadStatus === 'rejected') {
-      throw new Error(`YouTube rejected the upload: ${status.failureReason ?? status.rejectionReason ?? 'unknown'}`);
+      const reason = safeDetail(String(status.failureReason ?? status.rejectionReason ?? 'unknown'));
+      throw new ProviderError(`YouTube rejected the upload: ${reason}`, 'VALIDATION', false);
     }
-    if (status.uploadStatus === 'processed' || status.uploadStatus === 'uploaded') {
+    if (status.uploadStatus === 'processed') {
       return { outcome: 'PUBLISHED', providerPostId: input.providerPostId };
     }
-    return { outcome: 'PROCESSING', providerPostId: input.providerPostId, detail: `Upload status: ${status.uploadStatus}` };
+    return { outcome: 'PROCESSING', providerPostId: input.providerPostId, detail: `Upload status: ${status.uploadStatus ?? 'unknown'}` };
   }
 
   async fetchAccountMetrics(input: AnalyticsInput): Promise<MetricSample[]> {

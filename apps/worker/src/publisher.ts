@@ -135,6 +135,7 @@ export class PublishProcessor {
         settings,
         providerContainerId: fresh.providerContainerId ?? undefined,
         providerUploadId: fresh.providerUploadId ?? undefined,
+        providerPostId: fresh.providerPostId ?? undefined,
       };
 
       const result =

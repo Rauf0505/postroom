@@ -79,17 +79,44 @@ Base rules:
 
 ## YouTube
 
-- Portal: https://console.cloud.google.com/
-- Create a project, enable **YouTube Data API v3** and **YouTube Analytics API**.
-- Configure the OAuth consent screen (external), add scopes, create a Web client.
+- Portal: https://console.cloud.google.com/ `postroom`.
+- Enable **YouTube Data API v3** and **YouTube Analytics API**.
+- Configure Google Auth Platform / OAuth consent screen; **External + Testing**,
+  add a test user, or **Production** with required verification. Create a
+  **Web application** OAuth client.
 - Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-  `GOOGLE_REDIRECT_URI=http://localhost:3100/api/v1/oauth/youtube/callback`.
-- Scopes: `youtube.upload`, `youtube.readonly`, `yt-analytics.readonly`;
-  `access_type=offline` for refresh tokens.
-- Video only. The composer requires a title and privacy status. Resumable upload
-  is used; the target stays `PROCESSING` until YouTube finishes processing.
-- Upload quota is limited per project per day. Analytics requires channel access.
-- Review: OAuth verification and (for public uploads) channel verification. External.
+  `GOOGLE_REDIRECT_URI=http://localhost:3100/api/v1/oauth/youtube/callback`
+  locally; production `GOOGLE_REDIRECT_URI=https://postroom-nu.vercel.app/api/v1/oauth/youtube/callback`.
+  Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` in
+  **Vercel production** and the matching always-on **publishing worker**.
+  Production `APP_BASE_URL` + `API_BASE_URL=https://postroom-nu.vercel.app`.
+  Register the **exact callback** `https://postroom-nu.vercel.app/api/v1/oauth/youtube/callback`
+  as an authorized redirect URI. Never put `GOOGLE_CLIENT_SECRET`, access tokens
+  or refresh tokens in `NEXT_PUBLIC_*`, frontend code, Git, or committed `.env`
+  files. Keep production secrets only in Vercel + worker secret stores.
+- Required scopes:
+  - `https://www.googleapis.com/auth/youtube.upload`
+  - `https://www.googleapis.com/auth/youtube.readonly`
+  - `https://www.googleapis.com/auth/yt-analytics.readonly`.
+- Postroom sends `access_type=offline`, `prompt=consent`, PKCE S256 + single-use
+  OAuth `state`. Google client ID + secret are used **server-side** only. The
+  access token + refresh token are encrypted; refresh + revocation are supported.
+- Connect as Admin/Manager; discover + select a real YouTube channel. Reconnect
+  to grant new scopes or replace revoked/expired credentials. Disconnect removes
+  local credentials + attempts provider revocation; it does not delete remote
+  posts.
+- Video only. Required title maximum **100 characters**; description maximum
+  **5000 characters**; privacy `private`, `unlisted`, `public`; accurate
+  **Made for Kids** setting. Resumable upload; target stays `PROCESSING` until
+  YouTube `uploadStatus=processed`, not merely `uploaded`. Provider failures +
+  rejected/failed processing are surfaced; unknown remote writes require
+  reconciliation. Published status is separate from visibility/review.
+- Production testing: choose `private`, use a test channel + safe test video;
+  explicit permission. In Google **Testing**, only added test users can authorize;
+  remove test users for production rollout + complete required verification.
+- Upload quota: project default **100 uploads/day** in this task; check Google
+  Cloud quota + provider limits. Analytics requires channel access + permissions.
+- Review: OAuth verification + (for public uploads) channel verification. External.
 
 ## LinkedIn
 
